@@ -1,141 +1,117 @@
 'use client';
 
-import { useState } from 'react';
 import { trpc } from '@/lib/trpc/client';
 import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 
 const RecordVitalsSchema = z.object({
-  bpSystolic: z.number().min(0).max(300).optional(),
-  bpDiastolic: z.number().min(0).max(200).optional(),
-  heartRate: z.number().min(0).max(300).optional(),
-  spo2: z.number().min(0).max(100).optional(),
-  temperatureF: z.number().min(70).max(110).optional(),
-  respiratoryRate: z.number().min(0).max(60).optional(),
-  weightKg: z.number().min(0).max(500).optional(),
-  heightCm: z.number().min(0).max(300).optional(),
+  bpSystolic: z.number().min(0).max(300).optional().or(z.nan()).transform(n => Number.isNaN(n) ? undefined : n),
+  bpDiastolic: z.number().min(0).max(200).optional().or(z.nan()).transform(n => Number.isNaN(n) ? undefined : n),
+  heartRate: z.number().min(0).max(300).optional().or(z.nan()).transform(n => Number.isNaN(n) ? undefined : n),
+  spo2: z.number().min(0).max(100).optional().or(z.nan()).transform(n => Number.isNaN(n) ? undefined : n),
+  temperatureF: z.number().min(70).max(110).optional().or(z.nan()).transform(n => Number.isNaN(n) ? undefined : n),
+  weightKg: z.number().min(0).max(500).optional().or(z.nan()).transform(n => Number.isNaN(n) ? undefined : n),
   notes: z.string().max(5000).optional(),
-});
+}).refine(
+  (data) => Object.values(data).some((val) => val !== undefined && val !== ''),
+  { message: "Please record at least one vital sign" }
+);
+
+type FormData = z.infer<typeof RecordVitalsSchema>;
 
 export function RecordVitalsForm({ patientId, onSuccess, onCancel }: { patientId: string, onSuccess: () => void, onCancel: () => void }) {
-  const [error, setError] = useState('');
-  
   const recordVitals = trpc.vitals.record.useMutation({
     onSuccess: () => onSuccess(),
-    onError: (err) => setError(err.message)
   });
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError('');
-    
-    const formData = new FormData(e.currentTarget);
-    const data: Record<string, any> = {};
-    
-    // Convert string inputs to numbers if they exist
-    for (const [key, value] of formData.entries()) {
-      if (value && typeof value === 'string') {
-        if (key === 'notes') {
-          data[key] = value;
-        } else {
-          data[key] = parseFloat(value);
-        }
-      }
-    }
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+    resolver: zodResolver(RecordVitalsSchema),
+  });
 
-    if (Object.keys(data).length === 0) {
-      setError('Please record at least one vital sign');
-      return;
-    }
-
-    try {
-      const parsed = RecordVitalsSchema.parse(data);
-      recordVitals.mutate({ patientId, ...parsed });
-    } catch (err: unknown) {
-      if (err instanceof z.ZodError) {
-        setError(err.errors[0].message);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('An unexpected error occurred');
-      }
-    }
+  const onSubmit = (data: FormData) => {
+    recordVitals.mutate({ patientId, ...data });
   };
 
   return (
-    <div 
-      className="p-6 rounded-3xl mb-6"
-      style={{
-        background: '#EEF0F5',
-        boxShadow: 'inset 4px 4px 8px #C8CAD4, inset -4px -4px 8px #FFFFFF',
-      }}
-    >
-      <h3 className="text-xl font-bold text-[#1E2035] mb-6">Record New Vitals</h3>
+    <div className="card-inset mb-6">
+      <h3 className="text-xl font-bold text-foreground mb-6">Record New Vitals</h3>
       
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">BP Systolic</label>
+            <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">BP Systolic</label>
             <div className="relative">
-              <input name="bpSystolic" type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
-              <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">mmHg</span>
+              <input {...register('bpSystolic', { valueAsNumber: true })} type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+              <span className="absolute right-3 top-2.5 text-xs text-muted font-mono">mmHg</span>
             </div>
+            {errors.bpSystolic && <p className="text-red mt-1 text-xs">{errors.bpSystolic.message}</p>}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">BP Diastolic</label>
+            <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">BP Diastolic</label>
             <div className="relative">
-              <input name="bpDiastolic" type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
-              <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">mmHg</span>
+              <input {...register('bpDiastolic', { valueAsNumber: true })} type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+              <span className="absolute right-3 top-2.5 text-xs text-muted font-mono">mmHg</span>
             </div>
+            {errors.bpDiastolic && <p className="text-red mt-1 text-xs">{errors.bpDiastolic.message}</p>}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">Heart Rate</label>
+            <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">Heart Rate</label>
             <div className="relative">
-              <input name="heartRate" type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
-              <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">bpm</span>
+              <input {...register('heartRate', { valueAsNumber: true })} type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+              <span className="absolute right-3 top-2.5 text-xs text-muted font-mono">bpm</span>
             </div>
+            {errors.heartRate && <p className="text-red mt-1 text-xs">{errors.heartRate.message}</p>}
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">SpO2</label>
+            <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">SpO2</label>
             <div className="relative">
-              <input name="spo2" type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
-              <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">%</span>
+              <input {...register('spo2', { valueAsNumber: true })} type="number" step="1" className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+              <span className="absolute right-3 top-2.5 text-xs text-muted font-mono">%</span>
             </div>
+            {errors.spo2 && <p className="text-red mt-1 text-xs">{errors.spo2.message}</p>}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">Temperature</label>
+            <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">Temperature</label>
             <div className="relative">
-              <input name="temperatureF" type="number" step="0.1" className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
-              <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">°F</span>
+              <input {...register('temperatureF', { valueAsNumber: true })} type="number" step="0.1" className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+              <span className="absolute right-3 top-2.5 text-xs text-muted font-mono">°F</span>
             </div>
+            {errors.temperatureF && <p className="text-red mt-1 text-xs">{errors.temperatureF.message}</p>}
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">Weight</label>
+            <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">Weight</label>
             <div className="relative">
-              <input name="weightKg" type="number" step="0.1" className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
-              <span className="absolute right-3 top-2.5 text-xs text-gray-400 font-mono">kg</span>
+              <input {...register('weightKg', { valueAsNumber: true })} type="number" step="0.1" className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+              <span className="absolute right-3 top-2.5 text-xs text-muted font-mono">kg</span>
             </div>
+            {errors.weightKg && <p className="text-red mt-1 text-xs">{errors.weightKg.message}</p>}
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#5A5A7A] uppercase mb-1">Notes</label>
-          <textarea name="notes" rows={2} className="w-full px-4 py-2 rounded-xl outline-none" style={{ background: '#F2F4FA', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }} />
+          <label className="block text-xs font-semibold text-foreground-secondary uppercase mb-1">Notes</label>
+          <textarea {...register('notes')} rows={2} className="w-full px-4 py-2 rounded-xl outline-none bg-surface shadow-neu-in-sm focus-visible:ring-1 focus-visible:ring-accent" />
+          {errors.notes && <p className="text-red mt-1 text-xs">{errors.notes.message}</p>}
         </div>
 
-        {error && <p className="text-red-500 text-sm font-semibold">{error}</p>}
+        {(errors.root || recordVitals.error) && (
+          <p className="text-red text-sm font-semibold">
+            {errors.root?.message || recordVitals.error?.message}
+          </p>
+        )}
 
-        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-[#C8CAD4]/30">
-          <button type="button" onClick={onCancel} className="px-5 py-2 rounded-xl text-[#5A5A7A] font-semibold hover:bg-[#C8CAD4]/20 transition-all">
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-border">
+          <button type="button" onClick={onCancel} className="btn btn-ghost">
             Cancel
           </button>
           <button 
             type="submit" 
             disabled={recordVitals.isPending}
-            className="px-6 py-2 rounded-xl text-white font-semibold bg-[#4A90D9] transition-all disabled:opacity-50"
-            style={{ boxShadow: '0 4px 14px rgba(74,144,217,0.35)' }}
+            className="btn btn-primary"
           >
             {recordVitals.isPending ? 'Saving...' : 'Save Vitals'}
           </button>

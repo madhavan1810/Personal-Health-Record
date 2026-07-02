@@ -6,6 +6,8 @@ import { formatDate, calculateAge } from '@/lib/utils';
 import Link from 'next/link';
 import { UserPlus } from 'lucide-react';
 
+import { RegisterPatientAction } from '@/components/patients/RegisterPatientAction';
+
 export const metadata = { title: 'Patients — Admin' };
 
 export default async function AdminPatientsPage() {
@@ -22,11 +24,7 @@ export default async function AdminPatientsPage() {
   return (
     <>
       <TopBar title="All Patients" subtitle={`${patients.length} registered`}
-        actions={
-          <Link href="/receptionist/patients" className="btn btn-primary btn-sm">
-            <UserPlus className="w-4 h-4" />Register
-          </Link>
-        }
+        actions={<RegisterPatientAction />}
       />
       <div className="p-6">
         <div className="card p-0 overflow-hidden">

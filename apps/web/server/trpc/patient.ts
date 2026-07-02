@@ -48,16 +48,14 @@ export const patientRouter = createTRPCRouter({
 
       const mrn = generateMRN();
 
-      const patient = await ctx.db.$transaction(async (tx: any) => {
-        return tx.patient.create({
-          data: {
-            ...input,
-            email: input.email || undefined,
-            dob: new Date(input.dob),
-            mrn,
-            clinicId,
-          },
-        });
+      const patient = await ctx.db.patient.create({
+        data: {
+          ...input,
+          email: input.email || undefined,
+          dob: new Date(input.dob),
+          mrn,
+          clinicId,
+        },
       });
 
       await auditLog(ctx.db, {

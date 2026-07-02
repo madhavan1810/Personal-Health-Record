@@ -6,6 +6,8 @@ import { formatDate, calculateAge } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Users } from 'lucide-react';
 
+import { RegisterPatientAction } from '@/components/patients/RegisterPatientAction';
+
 export const metadata = { title: 'Patients — Receptionist' };
 
 export default async function ReceptionistPatientsPage() {
@@ -25,7 +27,7 @@ export default async function ReceptionistPatientsPage() {
 
   return (
     <>
-      <TopBar title="All Patients" subtitle={`${patients.length} registered`} />
+      <TopBar title="All Patients" subtitle={`${patients.length} registered`} actions={<RegisterPatientAction />} />
       <div className="p-6">
         {patients.length === 0 ? (
           <div className="card">

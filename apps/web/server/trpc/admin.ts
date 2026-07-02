@@ -103,4 +103,33 @@ export const adminRouter = createTRPCRouter({
       });
       return { success: true };
     }),
+
+  updateUser: adminProcedure
+    .input(z.object({
+      userId: z.string().uuid(),
+      role: z.enum(['ADMIN', 'DOCTOR', 'NURSE', 'PATIENT', 'RECEPTIONIST', 'LAB_TECH']),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { id: actorId, clinicId } = ctx.session!.user;
+      
+      // Security Check: Prevent privilege escalation / self-downgrade by modifying own role
+      if (input.userId === actorId) {
+        throw new Error('Cannot modify your own role.');
+      }
+
+      const user = await ctx.db.user.update({
+        where: { id: input.userId, clinicId },
+        data: { role: input.role },
+      });
+
+      await auditLog(ctx.db, {
+        userId: actorId, clinicId,
+        action: 'UPDATE', resource: 'User.Role',
+        resourceId: user.id,
+        ipAddress: ctx.ip, userAgent: ctx.userAgent, requestId: ctx.requestId,
+        metadata: { newRole: input.role },
+      });
+
+      return { success: true, user };
+    }),
 });

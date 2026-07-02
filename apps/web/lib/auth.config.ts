@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from 'next-auth';
+import { redis } from './redis';
 import { Role } from '@chr/db';
 
 export const authConfig: NextAuthConfig = {
@@ -34,6 +35,19 @@ export const authConfig: NextAuthConfig = {
         token.clinicId = (user as { clinicId?: string | null }).clinicId ?? null;
         token.email = user.email;
       }
+      
+      // Strict Redis Blacklist check (fixes JWT revocation vulnerability)
+      if (token.id) {
+        try {
+          const isBlacklisted = await redis.get(`blacklist:${token.id}`);
+          if (isBlacklisted) {
+            return null;
+          }
+        } catch (e) {
+          // Ignore redis errors in edge to prevent lockout, or handle accordingly
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {

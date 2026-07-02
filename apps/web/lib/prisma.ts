@@ -34,10 +34,22 @@ const WRITE_OPS = new Set(['create', 'createMany', 'update', 'updateMany', 'upse
 const FILTER_OPS = new Set(['findMany', 'findFirst', 'count', 'deleteMany', 'updateMany']);
 
 function buildPrismaClient() {
-  // Ensure pgbouncer/Supavisor pooling params are always present
+  // Ensure safe connection pooling limits for free-tier constraints
   let dbUrl = env.DATABASE_URL;
-  if (!dbUrl.includes('pgbouncer=true')) {
-    dbUrl += (dbUrl.includes('?') ? '&' : '?') + 'pgbouncer=true&connection_limit=5';
+  
+  try {
+    const url = new URL(dbUrl);
+    // Force PgBouncer mode for Supabase pooled connections
+    if (!url.searchParams.has('pgbouncer')) {
+      url.searchParams.set('pgbouncer', 'true');
+    }
+    // Force strict limits to prevent P2024 exhaustion across Next.js workers
+    url.searchParams.set('connection_limit', '2');
+    url.searchParams.set('pool_timeout', '30');
+    dbUrl = url.toString();
+  } catch (e) {
+    // Fallback if URL parsing fails
+    log.warn('Could not parse DATABASE_URL, proceeding with raw URL.');
   }
 
   const client = new PrismaClient({
