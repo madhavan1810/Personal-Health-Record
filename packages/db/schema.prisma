@@ -31,6 +31,11 @@ enum AuditAction {
   AI_CALL
 }
 
+enum MessageDirection {
+  PATIENT_TO_DOCTOR
+  DOCTOR_TO_PATIENT
+}
+
 model Clinic {
   id        String    @id @default(uuid()) @db.Uuid // Using standard UUID for simplicity, would ideally be UUID v7 generated in TS
   name      String
@@ -83,6 +88,7 @@ model User {
   resultedLabs   LabResult[] @relation(name: "ResultedLabs")
   notifications  Notification[]
   authoredRecords MedicalRecord[]
+  doctorMessages Message[] @relation(name: "DoctorMessages")
 
   @@index([clinicId, deletedAt])
   @@index([email])
@@ -143,6 +149,7 @@ model Patient {
   appointments     Appointment[]
   prescriptions    Prescription[]
   labResults       LabResult[]
+  messages         Message[] @relation(name: "PatientMessages")
 
   createdAt        DateTime  @default(now()) @db.Timestamptz
   updatedAt        DateTime  @updatedAt @db.Timestamptz
@@ -375,4 +382,28 @@ model Notification {
   @@index([clinicId])
   @@map("notifications")
 }
+
+// ── FS-011 Secure Messaging ────────────────────────────────────────
+
+model Message {
+  id        String           @id @default(uuid()) @db.Uuid
+  
+  patientId String           @db.Uuid
+  patient   Patient          @relation(name: "PatientMessages", fields: [patientId], references: [id])
+  
+  doctorId  String           @db.Uuid
+  doctor    User             @relation(name: "DoctorMessages", fields: [doctorId], references: [id])
+  
+  content   String
+  direction MessageDirection
+  readAt    DateTime?        @db.Timestamptz
+  
+  createdAt DateTime         @default(now()) @db.Timestamptz
+  deletedAt DateTime?        @db.Timestamptz
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@index([doctorId, createdAt(sort: Desc)])
+  @@map("messages")
+}
+
 

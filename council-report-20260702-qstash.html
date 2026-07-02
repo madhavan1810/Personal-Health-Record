@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Council Report: QStash Build Error</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f9fafb; }
+        .container { background-color: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        h1 { color: #111827; border-bottom: 2px solid #e5e7eb; padding-bottom: 10px; margin-top: 0; }
+        h2 { color: #374151; margin-top: 30px; }
+        .verdict { background-color: #eff6ff; border-left: 4px solid #3b82f6; padding: 20px; border-radius: 0 8px 8px 0; margin: 20px 0; }
+        .verdict h2 { margin-top: 0; color: #1e3a8a; }
+        .verdict-section { margin-bottom: 15px; }
+        .verdict-section h3 { margin-bottom: 5px; color: #1e40af; font-size: 1.1em; }
+        details { background-color: #f3f4f6; padding: 10px 15px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #e5e7eb; }
+        summary { font-weight: bold; cursor: pointer; color: #4b5563; }
+        .content { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .grid-item { background: #fff; padding: 10px; border: 1px solid #e5e7eb; border-radius: 4px; text-align: center; }
+        .agree { border-top: 3px solid #10b981; }
+        .disagree { border-top: 3px solid #ef4444; }
+        .footer { margin-top: 40px; font-size: 0.8em; color: #6b7280; text-align: center; }
+        .primary-action { background-color: #10b981; color: white; padding: 10px 15px; border-radius: 6px; font-weight: bold; display: inline-block; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Council Verdict: QStash Next.js Build Crash</h1>
+        <p><strong>Question:</strong> "During `npm run build`, Next.js throws `Error: currentSigningKey and nextSigningKey are required` in `/api/qstash`. How should I fix this?"</p>
+
+        <div class="verdict">
+            <h2>The Chairman's Verdict</h2>
+            
+            <div class="verdict-section">
+                <h3>Where the Council Agrees</h3>
+                <p>The error is a build-time crash caused by the `@upstash/qstash` library's `verifySignatureAppRouter` checking for environment variables at module load (top-level execution) while Next.js is collecting page data.</p>
+            </div>
+
+            <div class="verdict-section">
+                <h3>Where the Council Clashes</h3>
+                <p>The Contrarian suggests `export const dynamic = 'force-dynamic'`, but this won't prevent module-level evaluation during the build phase. The Executor suggests adding dummy variables to `.env`, but the Outsider suggests passing fallbacks directly in the config object.</p>
+            </div>
+
+            <div class="verdict-section">
+                <h3>Blind Spots the Council Caught</h3>
+                <p>If we add dummy variables to `.env`, it might fail in CI/CD environments where `.env` isn't committed. The safest programmatic fix that works everywhere is passing a fallback configuration to the HOC directly in the code.</p>
+            </div>
+
+            <div class="verdict-section">
+                <h3>The Recommendation</h3>
+                <p>Update the `route.ts` file to pass a configuration object to `verifySignatureAppRouter` with fallback dummy strings. This satisfies the library's top-level checks during the build step without compromising runtime security (since a dummy key will naturally fail to verify real signatures).</p>
+            </div>
+
+            <div class="verdict-section">
+                <h3>The One Thing to Do First</h3>
+                <div class="primary-action">Modify `apps/web/app/api/qstash/route.ts` to include the fallback config object in `verifySignatureAppRouter`.</div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="grid-item agree">
+                <strong>Alignment</strong><br>
+                Top-level module evaluation is crashing the Next.js build.
+            </div>
+            <div class="grid-item disagree">
+                <strong>Divergence</strong><br>
+                Fixing via `.env` file vs Code-level configuration.
+            </div>
+        </div>
+
+        <div class="footer">
+            Generated on 2026-07-02 | LLM Council Session
+        </div>
+    </div>
+</body>
+</html>

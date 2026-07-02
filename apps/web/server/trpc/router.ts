@@ -10,6 +10,7 @@ import { prescriptionRouter } from './prescription';
 import { labRouter } from './lab';
 import { notificationRouter } from './notification';
 import { adminRouter } from './admin';
+import { searchRouter } from './search';
 
 export const appRouter = createTRPCRouter({
   auth: authRouter,
@@ -23,6 +24,7 @@ export const appRouter = createTRPCRouter({
   labs: labRouter,
   notifications: notificationRouter,
   admin: adminRouter,
+  search: searchRouter,
 });
 
 export type AppRouter = typeof appRouter;
