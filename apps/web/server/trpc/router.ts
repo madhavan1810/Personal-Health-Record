@@ -11,6 +11,7 @@ import { labRouter } from './lab';
 import { notificationRouter } from './notification';
 import { adminRouter } from './admin';
 import { searchRouter } from './search';
+import { attachmentRouter } from './attachment';
 
 export const appRouter = createTRPCRouter({
   auth: authRouter,
@@ -25,6 +26,7 @@ export const appRouter = createTRPCRouter({
   notifications: notificationRouter,
   admin: adminRouter,
   search: searchRouter,
+  attachments: attachmentRouter,
 });
 
 export type AppRouter = typeof appRouter;
