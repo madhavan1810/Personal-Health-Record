@@ -5,7 +5,8 @@ import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatDateTime } from '@/lib/utils';
-import { FlaskConical } from 'lucide-react';
+import { FlaskConical, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 
 export const metadata = { title: 'Lab Orders' };
 
@@ -38,6 +39,7 @@ export default async function LabOrdersPage() {
                 <thead><tr>
                   <th>Patient</th><th>Test</th>
                   <th>Ordered By</th><th>Ordered At</th><th>Status</th>
+                  <th>Actions</th>
                 </tr></thead>
                 <tbody>
                   {orders.map((o: any) => (
@@ -52,6 +54,11 @@ export default async function LabOrdersPage() {
                       <td className="text-xs text-muted">{o.orderedBy.email}</td>
                       <td className="text-xs text-muted whitespace-nowrap">{formatDateTime(o.createdAt)}</td>
                       <td><Badge label={o.status} /></td>
+                      <td>
+                        <Link href={`/lab/orders/${o.id}`} className="btn btn-neu text-xs py-1 px-3 flex items-center gap-1 w-max">
+                          Enter Results <ChevronRight className="w-3 h-3" />
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

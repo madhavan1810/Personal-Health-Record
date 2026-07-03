@@ -114,13 +114,16 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
             </div>
           </div>
           <table className="data-table">
-            <thead><tr><th>Type</th><th>ICD-10 Codes</th><th>Date</th></tr></thead>
+            <thead><tr><th>Type</th><th>ICD-10 Codes</th><th>Date</th><th>Actions</th></tr></thead>
             <tbody>
               {patient.medicalRecords.map((r: any) => (
                 <tr key={r.id}>
                   <td><span className="font-semibold text-foreground text-sm">{r.recordType.replace('_', ' ')}</span></td>
                   <td><span className="font-mono text-xs text-blue">{r.diagnosisCodes.join(', ') || '—'}</span></td>
                   <td className="text-xs text-muted">{formatDate(r.createdAt)}</td>
+                  <td>
+                    <Link href={`/doctor/patients/${patient.id}/records/${r.id}`} className="btn btn-neu text-xs py-1 px-3">View</Link>
+                  </td>
                 </tr>
               ))}
               {patient.medicalRecords.length === 0 && (
