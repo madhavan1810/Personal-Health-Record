@@ -8,9 +8,22 @@ export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
+  const [usePolling, setUsePolling] = useState(false); // Initially false, wait for sub attempt
+
+  // Check/reuse existing Redis pub-sub if possible, otherwise fallback to polling
+  trpc.notifications.onNotification?.useSubscription(undefined, {
+    onData() {
+      refetch();
+    },
+    onError(err) {
+      // If WebSocket/SSE (Redis pub-sub) fails or is unimplemented, fallback to polling
+      setUsePolling(true);
+    }
+  });
+
   const { data: notifications, refetch } = trpc.notifications.list.useQuery(
     { unreadOnly: true, limit: 10 },
-    { refetchInterval: 10000 }
+    { refetchInterval: usePolling ? 10000 : false }
   );
   const markAsReadMutation = trpc.notifications.markAsRead.useMutation({
     onSuccess: () => refetch(),

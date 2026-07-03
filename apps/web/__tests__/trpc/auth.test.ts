@@ -23,8 +23,6 @@ const createCaller = (session: any = null, ip = '127.0.0.1') => {
   return appRouter.createCaller({
     session,
     db: mockDb as any,
-    req: {} as any,
-    res: {} as any,
     ip,
     userAgent: 'test-agent',
     requestId: 'req-123',

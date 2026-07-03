@@ -16,11 +16,26 @@ export const recordsRouter = createTRPCRouter({
     .input(CreateRecordSchema)
     .mutation(async ({ ctx, input }) => {
       const { role, id: userId, clinicId } = ctx.session!.user;
-      if (role !== 'DOCTOR') throw new TRPCError({ code: 'FORBIDDEN', message: 'Only doctors can author clinical records.' });
+
+      const roleRecordMap: Record<string, string[]> = {
+        DOCTOR: ['SOAP_NOTE', 'CONSULTATION', 'PROGRESS_NOTE', 'DISCHARGE_SUMMARY', 'REFERRAL', 'PROCEDURE_NOTE'],
+        NURSE: ['PROGRESS_NOTE', 'PROCEDURE_NOTE'],
+        ADMIN: ['DISCHARGE_SUMMARY', 'REFERRAL'],
+      };
+
+      if (!roleRecordMap[role] || !roleRecordMap[role].includes(input.recordType)) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: `Role ${role} is not authorized to author ${input.recordType}.` });
+      }
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-      if (patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
+      
+      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
+      }
+      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
+      }
 
       const { ciphertext, iv, authTag } = encryptRecord(input.content);
 
