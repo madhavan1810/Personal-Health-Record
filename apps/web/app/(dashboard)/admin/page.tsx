@@ -3,7 +3,8 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { StatCard } from '@/components/ui/StatCard';
-import { Users, Calendar, UserCog, FlaskConical, Activity, ClipboardList } from 'lucide-react';
+import { Users, Calendar, UserCog, FlaskConical, Activity, ClipboardList, PlusCircle } from 'lucide-react';
+import Link from 'next/link';
 import { formatDate } from '@/lib/utils';
 
 export const metadata = { title: 'Admin Dashboard' };
@@ -31,6 +32,15 @@ export default async function AdminDashboard() {
     <>
       <TopBar title="Admin Dashboard" subtitle="Clinic-wide overview" />
       <div className="p-6 space-y-6">
+        
+        {/* Quick Actions */}
+        <div className="flex justify-end mb-4">
+          <Link href="/admin/admit" className="btn-primary flex items-center gap-2 px-6 py-3">
+            <PlusCircle className="w-5 h-5" />
+            Admit Patient
+          </Link>
+        </div>
+
         {/* Stats Grid */}
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
           <StatCard label="Total Patients" value={patients} icon={Users} color="blue" />

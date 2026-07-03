@@ -73,6 +73,43 @@ export const patientRouter = createTRPCRouter({
       return patient;
     }),
 
+  /** Update a patient (Admin or Receptionist) */
+  update: clinicScopedProcedure
+    .input(UpdatePatientSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { role, clinicId, id: userId } = ctx.session!.user;
+      if (role !== 'ADMIN' && role !== 'RECEPTIONIST') {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only Admins and Receptionists can update patients.',
+        });
+      }
+
+      const { id, dob, ...data } = input;
+      
+      const patient = await ctx.db.patient.update({
+        where: { id, clinicId },
+        data: {
+          ...data,
+          email: data.email || undefined,
+          ...(dob ? { dob: new Date(dob) } : {}),
+        },
+      });
+
+      await auditLog(ctx.db, {
+        userId,
+        clinicId,
+        action: 'UPDATE',
+        resource: 'Patient',
+        resourceId: patient.id,
+        ipAddress: ctx.ip,
+        userAgent: ctx.userAgent,
+        requestId: ctx.requestId,
+      });
+
+      return patient;
+    }),
+
   /** List patients — RBAC-scoped to role */
   list: clinicScopedProcedure
     .input(
