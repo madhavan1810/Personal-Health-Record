@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
-import { FileText, Eye, Brain, Loader2 } from 'lucide-react';
+import { FileText, Eye, Loader2 } from 'lucide-react';
 import { formatDateTime } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -11,12 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 function AttachmentItem({ attachment }: { attachment: any }) {
   const { data: session } = useSession();
   const [isViewing, setIsViewing] = useState(false);
-  const [isSummarizing, setIsSummarizing] = useState(false);
-  const [summary, setSummary] = useState<{ text: string, disclaimer: string } | null>(null);
-  const [error, setError] = useState('');
-
   const utils = trpc.useUtils();
-  const summarize = trpc.attachments.summarizeWithAI.useMutation();
 
   const handleView = async () => {
     try {
@@ -29,23 +24,6 @@ function AttachmentItem({ attachment }: { attachment: any }) {
       setIsViewing(false);
     }
   };
-
-  const handleSummarize = async () => {
-    try {
-      setIsSummarizing(true);
-      setError('');
-      const res = await summarize.mutateAsync({ attachmentId: attachment.id });
-      setSummary({ text: res.summary, disclaimer: res.disclaimer });
-    } catch (err: any) {
-      setError(err.message || 'AI summary failed');
-    } finally {
-      setIsSummarizing(false);
-    }
-  };
-
-  const isImage = attachment.mimeType.startsWith('image/');
-  const role = session?.user?.role;
-  const canSummarize = isImage && role && ['DOCTOR', 'NURSE', 'ADMIN'].includes(role);
 
   return (
     <div className="card space-y-3">
@@ -74,31 +52,8 @@ function AttachmentItem({ attachment }: { attachment: any }) {
             {isViewing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
             View
           </button>
-          
-          {canSummarize && !summary && (
-            <button 
-              onClick={handleSummarize}
-              disabled={isSummarizing}
-              className="flex items-center gap-2 px-4 py-2 bg-[#F2F4FA] text-[#1E2035] font-semibold text-sm rounded-lg transition-colors disabled:opacity-50 border border-[#C8CAD4] hover:bg-[#EEF0F5]"
-            >
-              {isSummarizing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Brain className="w-4 h-4 text-purple-500" />}
-              AI Summary
-            </button>
-          )}
         </div>
       </div>
-
-      {error && <div className="text-sm text-red-500 mt-2">{error}</div>}
-
-      {summary && (
-        <div className="mt-4 p-4 rounded-xl bg-purple-50 border border-purple-100">
-          <h4 className="text-sm font-bold text-purple-900 mb-2 flex items-center gap-2">
-            <Brain className="w-4 h-4" /> AI Summary
-          </h4>
-          <p className="text-sm text-purple-800 whitespace-pre-wrap">{summary.text}</p>
-          <p className="text-xs text-purple-600 mt-3 font-semibold italic">{summary.disclaimer}</p>
-        </div>
-      )}
     </div>
   );
 }

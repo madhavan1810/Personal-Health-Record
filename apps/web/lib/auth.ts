@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
 import { auditLog } from './audit';
 import { checkRateLimit, incrementRateLimit, resetRateLimit } from './rate-limit';
+import { redis } from './redis';
 import { authConfig } from './auth.config';
 import { getLogger } from './logger';
 
@@ -118,8 +119,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         try {
           await resetRateLimit(email);
+          // Set dynamic role in Redis for instant invalidation checks
+          await redis.set(`user:role:${user.id}`, user.role);
         } catch (err) {
-          log.error({ err, email }, 'Rate-limit reset failed — skipping');
+          log.error({ err, email }, 'Rate-limit reset or role set failed — skipping');
         }
 
         await auditLog(prisma, {

@@ -29,22 +29,19 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        // Persist role + clinicId into the JWT on sign-in
+        // Absolutely minimal JWT payload: only store immutable userId
         token.id = user.id;
-        token.role = (user as { role?: Role }).role;
         token.clinicId = (user as { clinicId?: string | null }).clinicId ?? null;
         token.email = user.email;
       }
       
-      // Strict Redis Blacklist check (fixes JWT revocation vulnerability)
       if (token.id) {
         try {
+          // Strict Redis Blacklist check (fixes JWT revocation vulnerability)
           const isBlacklisted = await redis.get(`blacklist:${token.id}`);
-          if (isBlacklisted) {
-            return null;
-          }
+          if (isBlacklisted) return null;
         } catch (e) {
-          // Ignore redis errors in edge to prevent lockout, or handle accordingly
+          // Ignore redis errors in edge to prevent lockout
         }
       }
 
@@ -53,9 +50,18 @@ export const authConfig: NextAuthConfig = {
     async session({ session, token }) {
       if (token && session.user) {
         session.user.id = token.id as string;
-        session.user.role = token.role as Role;
         session.user.clinicId = (token.clinicId as string | null) ?? null;
         session.user.email = token.email as string;
+        
+        try {
+          // Fetch dynamic role from Redis for instant revocation/escalation
+          const dynamicRole = await redis.get(`user:role:${token.id}`);
+          session.user.role = (dynamicRole as Role) || 'PATIENT'; // Fallback
+          
+          // Also fetch email dynamically or from DB if needed, but for now we'll assume we just need the role
+        } catch (e) {
+          session.user.role = 'PATIENT'; // Safe fallback
+        }
       }
       return session;
     },

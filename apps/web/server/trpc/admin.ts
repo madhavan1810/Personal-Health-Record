@@ -3,6 +3,7 @@ import { createTRPCRouter, adminProcedure } from './_base';
 import { auditLog } from '@/lib/audit';
 import { TRPCError } from '@trpc/server';
 import { Role } from '@chr/db';
+import { redis } from '@/lib/redis';
 
 export const adminRouter = createTRPCRouter({
   getDashboardStats: adminProcedure.query(async ({ ctx }) => {
@@ -79,6 +80,8 @@ export const adminRouter = createTRPCRouter({
         where: { id: input.userId, clinicId },
         data: { deletedAt: new Date() },
       });
+      // Blacklist user in Redis for instant revocation
+      await redis.set(`blacklist:${input.userId}`, 'true');
       await auditLog(ctx.db, {
         userId: actorId, clinicId,
         action: 'DELETE', resource: 'User',
@@ -122,6 +125,8 @@ export const adminRouter = createTRPCRouter({
         where: { id: input.userId, clinicId },
         data: { role: input.role },
       });
+      // Update dynamic role in Redis for instant effect
+      await redis.set(`user:role:${input.userId}`, input.role);
 
       await auditLog(ctx.db, {
         userId: actorId, clinicId,

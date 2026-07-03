@@ -70,15 +70,43 @@ export async function GET(
       requestId: crypto.randomUUID(),
     });
 
-    // Generate PDF
-    const stream = await renderToStream(React.createElement(RecordPDF, { record: { ...record, author: record.doctor }, patient: record.patient, contentObj }) as any);
+    // Instead of rendering the PDF synchronously (which blocks the event loop),
+    // we offload it to the isolated background worker via QStash.
+    // Ensure you have UPSTASH_QSTASH_URL and UPSTASH_QSTASH_TOKEN env variables.
     
-    return new NextResponse(stream as unknown as ReadableStream, {
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="Record_${record.patient.mrn}_${new Date(record.createdAt).toISOString().split('T')[0]}.pdf"`,
-      },
-    });
+    const qstashUrl = process.env.UPSTASH_QSTASH_URL || 'https://qstash.upstash.io/v2/publish/';
+    const workerUrl = process.env.WORKER_WEBHOOK_URL || 'http://localhost:3002/api/qstash/webhook';
+    
+    try {
+      if (process.env.UPSTASH_QSTASH_TOKEN) {
+        await fetch(`${qstashUrl}${workerUrl}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.UPSTASH_QSTASH_TOKEN}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            recordId: record.id,
+            userId,
+            clinicId
+          })
+        });
+      } else {
+        // Fallback for local dev without QStash
+        fetch(workerUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recordId: record.id, userId, clinicId })
+        }).catch(err => console.error('Local worker failed:', err));
+      }
+    } catch (e) {
+      console.error('Failed to dispatch QStash job', e);
+    }
+    
+    return NextResponse.json(
+      { message: 'PDF export job queued successfully. You will receive a notification when it is ready.' },
+      { status: 202 }
+    );
   } catch (error: any) {
     console.error('PDF Export Error:', error);
     return new NextResponse('Internal Server Error', { status: 500 });
