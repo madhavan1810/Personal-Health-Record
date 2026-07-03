@@ -29,6 +29,17 @@ export const prescriptionRouter = createTRPCRouter({
       // Allergy cross-check
       const allergyHits = patient.allergies.filter((a: string) => input.medicationName.toLowerCase().includes(a.toLowerCase()));
       if (allergyHits.length > 0) {
+        // Notify the doctor about the allergy block
+        await ctx.db.notification.create({
+          data: {
+            userId,
+            clinicId,
+            type: 'ALLERGY_CONFLICT_BLOCKED' as any,
+            title: '⚠️ Prescription Blocked',
+            message: `Prescription for ${input.medicationName} blocked for MRN ${patient.mrn} due to ${allergyHits.join(', ')} allergy.`,
+          }
+        });
+
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',
           message: `Allergy conflict detected for: ${input.medicationName}. Override requires explicit confirmation.`,

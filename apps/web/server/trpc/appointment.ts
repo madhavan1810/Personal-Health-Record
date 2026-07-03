@@ -169,7 +169,22 @@ export const appointmentRouter = createTRPCRouter({
           status: input.status,
           ...(input.cancellationReason && { cancelReason: input.cancellationReason }),
         },
+        include: { patient: { select: { userId: true, mrn: true } } },
       });
+
+      // Notify patient of status change
+      if (updated.patient.userId && ['CONFIRMED', 'CANCELLED'].includes(input.status)) {
+        await ctx.db.notification.create({
+          data: {
+            userId: updated.patient.userId,
+            clinicId,
+            type: 'APPOINTMENT_STATUS_CHANGE' as any,
+            title: `Appointment ${input.status}`,
+            message: `Your appointment has been ${input.status.toLowerCase()}.`,
+            link: `/patient/appointments`,
+          },
+        });
+      }
 
       await auditLog(ctx.db, {
         userId, clinicId,

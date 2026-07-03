@@ -127,15 +127,29 @@ export const labRouter = createTRPCRouter({
       });
 
       // Notify ordering doctor of critical results
-      if (input.isAbnormal && order.patient.assignedDoctorId) {
+      if (input.isAbnormal && order.orderedById) {
         await ctx.db.notification.create({
           data: {
-            userId: order.patient.assignedDoctorId,
+            userId: order.orderedById,
             clinicId,
-            type: 'LAB_ABNORMAL',
-            title: '🚨 Abnormal Lab Result',
+            type: 'LAB_RESULT_CRITICAL' as any,
+            title: '🚨 Critical Lab Result',
             message: `Abnormal values for MRN ${order.patient.mrn}: ${order.testName}`,
             link: `/doctor/labs/${input.orderId}`,
+          },
+        });
+      }
+
+      // Notify patient
+      if (order.patient.userId) {
+        await ctx.db.notification.create({
+          data: {
+            userId: order.patient.userId,
+            clinicId,
+            type: 'LAB_RESULT_READY' as any,
+            title: 'Lab Result Ready',
+            message: `Your lab results for ${order.testName} are now available.`,
+            link: `/patient/records`,
           },
         });
       }

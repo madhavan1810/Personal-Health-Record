@@ -8,7 +8,10 @@ export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const { data: notifications, refetch } = trpc.notifications.list.useQuery({ unreadOnly: true, limit: 10 });
+  const { data: notifications, refetch } = trpc.notifications.list.useQuery(
+    { unreadOnly: true, limit: 10 },
+    { refetchInterval: 10000 }
+  );
   const markAsReadMutation = trpc.notifications.markAsRead.useMutation({
     onSuccess: () => refetch(),
   });
