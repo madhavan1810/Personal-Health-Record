@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { trpc } from '@/lib/trpc/client';
 import { Calendar, Clock, Plus, Search, User } from 'lucide-react';
+import { DoctorSelect } from '@/components/forms/DoctorSelect';
 
 export default function ReceptionistAppointments() {
   const [isBooking, setIsBooking] = useState(false);
@@ -98,11 +99,8 @@ export default function ReceptionistAppointments() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-[#9898B8] uppercase">Doctor (Placeholder ID)</label>
-              {/* Note: We should fetch clinic doctors. For now, free-text or mock ID */}
-              <input 
-                type="text"
-                placeholder="Enter Doctor UUID"
+              <label className="text-xs font-bold text-[#9898B8] uppercase">Doctor</label>
+              <DoctorSelect 
                 value={doctorId}
                 onChange={(e) => setDoctorId(e.target.value)}
                 className="w-full px-4 py-3 text-sm text-[#1E2035] rounded-xl outline-none"

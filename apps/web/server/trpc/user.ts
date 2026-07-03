@@ -116,4 +116,29 @@ export const userRouter = createTRPCRouter({
 
       return { success: true };
     }),
+
+  /** List all active doctors in the current user's clinic */
+  listDoctors: protectedProcedure.query(async ({ ctx }) => {
+    if (!ctx.session?.user.clinicId) {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'No clinic assigned.' });
+    }
+    
+    const doctors = await ctx.db.user.findMany({
+      where: {
+        clinicId: ctx.session.user.clinicId,
+        role: Role.DOCTOR,
+        isActive: true,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        email: true,
+      },
+      orderBy: {
+        email: 'asc',
+      },
+    });
+
+    return doctors;
+  }),
 });
