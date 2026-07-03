@@ -5,6 +5,7 @@ import { trpc } from '@/lib/trpc/client';
 import { Activity, Thermometer, HeartPulse, Scale, CheckCircle } from 'lucide-react';
 import { UploadAttachmentForm } from '@/components/forms/UploadAttachmentForm';
 import { AttachmentsList } from '@/components/patient/AttachmentsList';
+import { ClinicalRecordForm } from '@/components/records/ClinicalRecordForm';
 
 export default function VitalsEntry() {
   const [patientId, setPatientId] = useState('');
@@ -194,10 +195,17 @@ export default function VitalsEntry() {
       </div>
 
       {patientId && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
-          <UploadAttachmentForm patientId={patientId} />
-          <div className="rounded-3xl p-6" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
-            <AttachmentsList patientId={patientId} />
+        <div className="space-y-8 mt-8">
+          <div className="rounded-3xl p-8" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
+            <h2 className="text-xl font-bold text-[#1E2035] mb-6">Nursing Progress Note</h2>
+            <ClinicalRecordForm patientId={patientId} recordType="PROGRESS_NOTE" />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <UploadAttachmentForm patientId={patientId} />
+            <div className="rounded-3xl p-6" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
+              <AttachmentsList patientId={patientId} />
+            </div>
           </div>
         </div>
       )}

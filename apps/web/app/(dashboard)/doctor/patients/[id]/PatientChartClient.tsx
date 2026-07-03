@@ -4,12 +4,11 @@ import { trpc } from '@/lib/trpc/client';
 import { VitalsChart } from '@/components/charts/VitalsChart';
 import { UploadAttachmentForm } from '@/components/forms/UploadAttachmentForm';
 import { AttachmentsList } from '@/components/patient/AttachmentsList';
+import { ClinicalRecordForm } from '@/components/records/ClinicalRecordForm';
 import Link from 'next/link';
 import { useState } from 'react';
 
 export function PatientChartClient({ mrn }: { mrn: string }) {
-  const [clinicalNote, setClinicalNote] = useState('');
-
   // First get the patient ID by MRN
   const { data: patientsData, isLoading: patientLoading } = trpc.patients.list.useQuery({ search: mrn });
   const patients = patientsData?.patients ?? [];
@@ -70,9 +69,16 @@ export function PatientChartClient({ mrn }: { mrn: string }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <UploadAttachmentForm patientId={patient.id} />
+        <div className="space-y-6">
+          <UploadAttachmentForm patientId={patient.id} />
+          <div className="rounded-3xl p-6" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
+            <AttachmentsList patientId={patient.id} />
+          </div>
+        </div>
+        
         <div className="rounded-3xl p-6" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
-          <AttachmentsList patientId={patient.id} />
+          <h2 className="text-xl font-bold text-[#1E2035] mb-6">New SOAP Note</h2>
+          <ClinicalRecordForm patientId={patient.id} recordType="SOAP_NOTE" />
         </div>
       </div>
     </div>
