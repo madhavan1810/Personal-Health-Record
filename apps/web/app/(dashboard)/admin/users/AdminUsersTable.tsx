@@ -37,7 +37,7 @@ export function AdminUsersTable({ users }: { users: any[] }) {
               <tr>
                 <th>Email</th>
                 <th>Role</th>
-                <th>MFA Enabled</th>
+
                 <th>Status</th>
                 <th>Created</th>
                 <th className="text-right">Actions</th>
@@ -48,7 +48,7 @@ export function AdminUsersTable({ users }: { users: any[] }) {
                 <tr key={u.id} className="hover:bg-surface-hover">
                   <td className="font-semibold text-foreground">{u.email}</td>
                   <td><span className="badge badge-accent">{u.role}</span></td>
-                  <td>{u.mfaEnabled ? <span className="text-green-600">Yes</span> : <span className="text-muted">No</span>}</td>
+
                   <td>
                     {u.lockedUntil && new Date(u.lockedUntil) > new Date() 
                       ? <span className="text-red-500 font-semibold">Locked</span>

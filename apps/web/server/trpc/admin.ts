@@ -61,7 +61,7 @@ export const adminRouter = createTRPCRouter({
         },
         select: {
           id: true, email: true, role: true,
-          mfaEnabled: true, lastLoginAt: true,
+          lastLoginAt: true,
           failedLogins: true, lockedUntil: true, createdAt: true,
         },
         orderBy: { createdAt: 'desc' },

@@ -17,12 +17,7 @@ class RateLimitError extends CredentialsSignin {
 class AccountLockedError extends CredentialsSignin {
   code = 'account_locked' as const;
 }
-class MFARequiredError extends CredentialsSignin {
-  code = 'mfa_required' as const;
-}
-class InvalidMFAError extends CredentialsSignin {
-  code = 'invalid_mfa_token' as const;
-}
+
 
 // ── NextAuth instance ────────────────────────────────────────────
 
@@ -33,7 +28,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       credentials: {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
-        mfaToken: { label: 'MFA Token', type: 'text' },
       },
 
       authorize: async (credentials) => {
@@ -110,25 +104,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
 
-        // ── 5. MFA check ──────────────────────────────────────────
-        if (user.mfaEnabled) {
-          const mfaToken = credentials.mfaToken;
-          if (!mfaToken || typeof mfaToken !== 'string') {
-            throw new MFARequiredError();
-          }
 
-          if (!user.mfaSecret) throw new InvalidMFAError();
-
-          const { authenticator } = (await import('otplib')) as any;
-          const { unpackEncryptedBlob, decryptMfaSecret } = await import('./crypto');
-          const { ciphertext, iv, authTag } = unpackEncryptedBlob(
-            Buffer.from(user.mfaSecret)
-          );
-          const secret = decryptMfaSecret(ciphertext, iv, authTag);
-          const isValid = authenticator.verify({ token: mfaToken, secret });
-
-          if (!isValid) throw new InvalidMFAError();
-        }
 
         // ── 6. Success ─────────────────────────────────────────────
         await prisma.user.update({
@@ -151,7 +127,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           clinicId: user.clinicId,
           action: 'LOGIN',
           resource: 'Auth',
-          metadata: { email, mfaUsed: user.mfaEnabled },
+          metadata: { email },
         });
 
         return {

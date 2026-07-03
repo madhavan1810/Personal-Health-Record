@@ -13,7 +13,6 @@ import Link from 'next/link';
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email'),
   password: z.string().min(1, 'Password is required'),
-  mfaToken: z.string().optional(),
 });
 type LoginForm = z.infer<typeof loginSchema>;
 
@@ -21,7 +20,6 @@ const ERROR_MAP: Record<string, string> = {
   CredentialsSignin: 'Invalid email or password.',
   rate_limit_exceeded: 'Too many failed attempts. Please wait 15 minutes.',
   account_locked: 'Account locked due to too many failed attempts. Contact your admin.',
-  invalid_mfa_token: 'Invalid MFA code. Please try again.',
   default: 'An unexpected error occurred. Please try again.',
 };
 
@@ -29,7 +27,6 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
-  const [showMfa, setShowMfa] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -45,16 +42,11 @@ function LoginContent() {
       const result = await signIn('credentials', {
         email: data.email,
         password: data.password,
-        mfaToken: data.mfaToken ?? '',
         redirect: false,
       });
 
       if (!result?.ok) {
         const code = result?.error ?? 'default';
-        if (code === 'mfa_required') {
-          setShowMfa(true);
-          return;
-        }
         setServerError(ERROR_MAP[code] ?? ERROR_MAP.default);
         return;
       }
@@ -136,27 +128,7 @@ function LoginContent() {
               {errors.password && <span className="form-error"><AlertCircle className="w-3 h-3" />{errors.password.message}</span>}
             </div>
 
-            {/* MFA */}
-            {showMfa && (
-              <div className="form-field animate-slide-up">
-                <label className="label" htmlFor="mfaToken">Authenticator Code</label>
-                <div className="relative">
-                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
-                  <input
-                    id="mfaToken"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    placeholder="000000"
-                    autoFocus
-                    className={cn('input pl-10 tracking-widest text-center font-mono text-lg', errors.mfaToken && 'input-error')}
-                    {...register('mfaToken')}
-                  />
-                </div>
-                <p className="text-xs text-muted mt-1">Enter the 6-digit code from your authenticator app.</p>
-              </div>
-            )}
+
 
             <button
               type="submit"
@@ -165,7 +137,7 @@ function LoginContent() {
             >
               {isPending
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</>
-                : showMfa ? 'Verify & Sign in' : 'Sign in'
+                : 'Sign in'
               }
             </button>
           </form>

@@ -74,8 +74,6 @@ model User {
   role         Role
   clinicId     String?   @db.Uuid
   isActive     Boolean   @default(true)
-  mfaSecret    Bytes? // Encrypted AES-256-GCM
-  mfaEnabled   Boolean   @default(false)
   lastLoginAt  DateTime? @db.Timestamptz
   failedLogins Int       @default(0)
   lockedUntil  DateTime? @db.Timestamptz

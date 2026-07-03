@@ -67,28 +67,7 @@ async function main() {
 
   console.log(`Successfully rotated ${rotatedCount}/${records.length} medical records.`);
 
-  // Rotate User MFA Secrets
-  const usersWithMfa = await prisma.user.findMany({ where: { mfaSecret: { not: null } } });
-  console.log(`Found ${usersWithMfa.length} MFA secrets to rotate.`);
 
-  let mfaRotatedCount = 0;
-  for (const user of usersWithMfa) {
-    try {
-      if (!user.mfaSecret) continue;
-      const plaintext = decryptWithKey(user.mfaSecret, oldKey);
-      const newEncryptedBlob = encryptWithKey(plaintext, newKey);
-
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { mfaSecret: newEncryptedBlob },
-      });
-      mfaRotatedCount++;
-    } catch (err) {
-      console.error(`Failed to rotate MFA secret for user ${user.id}:`, err);
-    }
-  }
-
-  console.log(`Successfully rotated ${mfaRotatedCount}/${usersWithMfa.length} MFA secrets.`);
   console.log('Key rotation complete. It is now safe to discard OLD_RECORD_ENCRYPTION_KEY.');
 }
 

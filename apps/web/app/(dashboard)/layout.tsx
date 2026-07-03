@@ -8,14 +8,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const session = await auth();
   if (!session?.user) redirect('/login');
 
-  const dbUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { mfaEnabled: true }
-  });
-
-  if (!dbUser?.mfaEnabled) {
-    redirect('/mfa-setup');
-  }
 
   const notificationCount = await prisma.notification.count({
     where: { userId: session.user.id, isRead: false },

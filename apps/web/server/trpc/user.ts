@@ -67,7 +67,6 @@ export const userRouter = createTRPCRouter({
         email: true,
         role: true,
         clinicId: true,
-        mfaEnabled: true,
         lastLoginAt: true,
         createdAt: true,
       },

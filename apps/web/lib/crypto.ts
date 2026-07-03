@@ -65,9 +65,6 @@ export function unpackEncryptedBlob(blob: Buffer): EncryptedBlob {
   return { iv, authTag, ciphertext };
 }
 
-// Alias for MFA secrets (same algorithm, kept separate for semantic clarity)
-export const encryptMfaSecret = encryptRecord;
-export const decryptMfaSecret = decryptRecord;
 
 // ── Secure comparison ────────────────────────────────────────────
 
