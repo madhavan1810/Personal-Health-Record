@@ -3,6 +3,7 @@ import { createTRPCRouter, clinicScopedProcedure } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 import { generateMRN } from '@/lib/utils';
+import { sendEmail } from '@/lib/email';
 import type { Prisma } from '@chr/db';
 
 const CreatePatientSchema = z.object({
@@ -69,6 +70,17 @@ export const patientRouter = createTRPCRouter({
         requestId: ctx.requestId,
         metadata: { mrn },
       });
+
+      if (patient.email) {
+        await sendEmail({
+          to: patient.email,
+          subject: 'Welcome to MediSafe CHR',
+          html: `<p>Dear ${patient.firstName},</p>
+          <p>You have been successfully registered at our clinic.</p>
+          <p>Your Medical Record Number (MRN) is: <strong>${patient.mrn}</strong>.</p>
+          <p>We look forward to serving you.</p>`,
+        });
+      }
 
       return patient;
     }),

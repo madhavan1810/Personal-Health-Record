@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createTRPCRouter, clinicScopedProcedure } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
+import { sendEmail } from '@/lib/email';
 
 const AppointmentStatus = z.enum(['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW']);
 
@@ -194,6 +195,15 @@ export const appointmentRouter = createTRPCRouter({
             link: `/patient/appointments`,
           },
         });
+        
+        const user = await ctx.db.user.findUnique({ where: { id: updated.patient.userId } });
+        if (user?.email && input.status === 'CONFIRMED') {
+          await sendEmail({
+            to: user.email,
+            subject: 'Appointment Confirmed',
+            html: `<p>Your appointment has been confirmed for ${new Date(updated.scheduledStart).toLocaleString()}.</p>`,
+          });
+        }
       }
 
       await auditLog(ctx.db, {

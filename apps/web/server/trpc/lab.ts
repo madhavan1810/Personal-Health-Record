@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createTRPCRouter, clinicScopedProcedure } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
+import { sendEmail } from '@/lib/email';
 
 export const labRouter = createTRPCRouter({
   createOrder: clinicScopedProcedure
@@ -138,6 +139,19 @@ export const labRouter = createTRPCRouter({
             link: `/doctor/labs/${input.orderId}`,
           },
         });
+      }
+      
+      // Email ordering doctor about resulted lab
+      if (order.orderedById) {
+        const doc = await ctx.db.user.findUnique({ where: { id: order.orderedById } });
+        if (doc?.email) {
+          await sendEmail({
+            to: doc.email,
+            subject: `Lab Resulted: ${order.testName}`,
+            html: `<p>The lab test <strong>${order.testName}</strong> for patient MRN ${order.patient.mrn} has been resulted.</p>
+            ${input.isAbnormal ? '<p style="color:red"><strong>Warning: Result is marked as abnormal.</strong></p>' : ''}`,
+          });
+        }
       }
 
       // Notify patient
