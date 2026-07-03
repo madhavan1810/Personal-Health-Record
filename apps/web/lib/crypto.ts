@@ -87,3 +87,11 @@ export function secureCompare(a: string, b: string): boolean {
 export function generateToken(bytes = 32): string {
   return crypto.randomBytes(bytes).toString('hex');
 }
+
+/** 
+ * Hash a token using SHA-256 for secure database storage.
+ * This prevents a DB leak from allowing token reuse.
+ */
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}

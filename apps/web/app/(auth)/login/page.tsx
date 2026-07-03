@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, ShieldCheck, AlertCircle, Loader2, Lock, Mail, KeyRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -107,7 +108,12 @@ function LoginContent() {
 
             {/* Password */}
             <div className="form-field">
-              <label className="label" htmlFor="password">Password</label>
+              <div className="flex justify-between items-center mb-1">
+                <label className="label mb-0" htmlFor="password">Password</label>
+                <Link href="/forgot-password" className="text-xs text-accent hover:underline font-medium">
+                  Forgot Password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
                 <input

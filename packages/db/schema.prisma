@@ -442,3 +442,18 @@ model StaffAssignment {
   @@index([clinicId])
   @@map("staff_assignments")
 }
+
+// ── Password Reset ─────────────────────────────────────────────────
+
+model PasswordResetToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  token     String   @unique // Hashed token
+  email     String
+  expiresAt DateTime @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([email])
+  @@index([token])
+  @@map("password_reset_tokens")
+}

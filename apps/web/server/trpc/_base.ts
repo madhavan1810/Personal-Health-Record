@@ -143,6 +143,9 @@ export const createTRPCRouter = t.router;
 /** Public — rate-limited, no auth required */
 export const publicProcedure = t.procedure.use(rateLimitMiddleware());
 
+/** Strict-rate-limited public (for unauthenticated auth routes like reset password) */
+export const strictPublicProcedure = t.procedure.use(rateLimitMiddleware(true));
+
 /** Protected — requires auth, auto-audits mutations */
 export const protectedProcedure = t.procedure
   .use(rateLimitMiddleware())
