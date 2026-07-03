@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PatientBookingForm } from '@/components/forms/PatientBookingForm';
 import { formatDateTime } from '@/lib/utils';
 import { Calendar } from 'lucide-react';
 
@@ -29,6 +30,7 @@ export default async function PatientAppointmentsPage() {
     <>
       <TopBar title="My Appointments" />
       <div className="p-6">
+        <PatientBookingForm patientId={patient.id} />
         {appointments.length === 0 ? (
           <div className="card">
             <EmptyState icon={Calendar} title="No Appointments" description="You have no scheduled appointments." />

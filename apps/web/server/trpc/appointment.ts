@@ -23,8 +23,18 @@ export const appointmentRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { role, id: userId, clinicId } = ctx.session!.user;
 
-      if (!['ADMIN', 'RECEPTIONIST', 'DOCTOR'].includes(role)) {
+      if (!['ADMIN', 'RECEPTIONIST', 'DOCTOR', 'PATIENT'].includes(role)) {
         throw new TRPCError({ code: 'FORBIDDEN' });
+      }
+
+      let actualPatientId = input.patientId;
+      if (role === 'PATIENT') {
+        const patientRecord = await ctx.db.patient.findFirst({
+          where: { userId, clinicId },
+          select: { id: true },
+        });
+        if (!patientRecord) throw new TRPCError({ code: 'FORBIDDEN', message: 'No patient record found.' });
+        actualPatientId = patientRecord.id;
       }
 
       // Conflict check: doctor already has appointment within the window
@@ -57,7 +67,7 @@ export const appointmentRouter = createTRPCRouter({
 
       const appointment = await ctx.db.appointment.create({
         data: {
-          patientId: input.patientId,
+          patientId: actualPatientId,
           doctorId: input.doctorId,
           scheduledStart,
           scheduledEnd,
@@ -71,7 +81,7 @@ export const appointmentRouter = createTRPCRouter({
 
       // Notify patient
       const patient = await ctx.db.patient.findUnique({
-        where: { id: input.patientId },
+        where: { id: actualPatientId },
         select: { userId: true, firstName: true },
       });
       if (patient?.userId) {
