@@ -5,8 +5,9 @@
   "types": "./index.ts",
   "scripts": {
     "generate": "prisma generate",
-    "push": "prisma db push",
-    "migrate": "prisma migrate deploy",
+    "push": "echo '❌ DO NOT USE PRISMA DB PUSH. Use migrations instead.' && exit 1",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
     "seed": "ts-node --project tsconfig.json seed.ts",
     "studio": "prisma studio"
   },

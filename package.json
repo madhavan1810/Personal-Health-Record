@@ -15,7 +15,8 @@
     "test": "npm run test -w apps/web",
     "db:generate": "npm run generate -w packages/db",
     "db:push": "npm run push -w packages/db",
-    "db:migrate": "npm run migrate -w packages/db",
+    "db:migrate:dev": "npm run migrate:dev -w packages/db",
+    "db:migrate:deploy": "npm run migrate:deploy -w packages/db",
     "db:seed": "npm run seed -w packages/db"
   },
   "dependencies": {

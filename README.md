@@ -67,8 +67,8 @@ cp apps/web/.env.example apps/web/.env.local
 # 4. Generate Prisma client
 npm run db:generate
 
-# 5. Push schema to database
-npm run db:push
+# 5. Baseline the database schema
+npm run db:migrate:dev
 
 # 6. Seed with demo data
 npm run db:seed

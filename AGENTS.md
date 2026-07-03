@@ -34,6 +34,7 @@
 9. No `console.log` — use Pino structured logger
 10. No raw SQL — Prisma parameterised queries only
 11. `src/` removal: delete in a single commit AFTER `apps/web/` auth flow is verified working end-to-end
+12. **Migrations ONLY:** Never use `prisma db push`. Always use `npx prisma migrate dev` to evolve the schema, as the database is now baselined.
 
 ## RBAC Roles (6)
 `ADMIN` · `DOCTOR` · `NURSE` · `PATIENT` · `RECEPTIONIST` · `LAB_TECH`
