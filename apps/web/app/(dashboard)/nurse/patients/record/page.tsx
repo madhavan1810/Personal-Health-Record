@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { trpc } from '@/lib/trpc/client';
 import { Activity, Thermometer, HeartPulse, Scale, CheckCircle } from 'lucide-react';
+import { UploadAttachmentForm } from '@/components/forms/UploadAttachmentForm';
+import { AttachmentsList } from '@/components/patient/AttachmentsList';
 
 export default function VitalsEntry() {
   const [patientId, setPatientId] = useState('');
@@ -190,6 +192,15 @@ export default function VitalsEntry() {
 
         </form>
       </div>
+
+      {patientId && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+          <UploadAttachmentForm patientId={patientId} />
+          <div className="rounded-3xl p-6" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
+            <AttachmentsList patientId={patientId} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

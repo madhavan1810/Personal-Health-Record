@@ -3,6 +3,7 @@
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { Pill, Activity, FlaskConical, Calendar, FileText } from 'lucide-react';
+import { AttachmentsList } from '@/components/patient/AttachmentsList';
 
 export default function PatientRecords() {
   const { data: session } = useSession();
@@ -142,6 +143,12 @@ export default function PatientRecords() {
         </div>
 
       </div>
+
+      {profile?.id && (
+        <div className="rounded-3xl p-6" style={{ background: '#F2F4FA', boxShadow: '6px 6px 12px #C8CAD4, -6px -6px 12px #FFFFFF' }}>
+          <AttachmentsList patientId={profile.id} />
+        </div>
+      )}
     </div>
   );
 }
