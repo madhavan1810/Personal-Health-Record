@@ -5,13 +5,13 @@ import { TopBar } from '@/components/layout/TopBar';
 import Link from 'next/link';
 import { RecordDetailClient } from './RecordDetailClient';
 
-export async function generateMetadata({ params }: { params: Promise<{ patientId: string; recordId: string }> }) {
+export async function generateMetadata({ params }: { params: Promise<{ id: string; recordId: string }> }) {
   const { recordId } = await params;
   return { title: `Clinical Note ${recordId.split('-')[0]}` };
 }
 
-export default async function RecordDetailPage({ params }: { params: Promise<{ patientId: string; recordId: string }> }) {
-  const { patientId, recordId } = await params;
+export default async function RecordDetailPage({ params }: { params: Promise<{ id: string; recordId: string }> }) {
+  const { id: patientId, recordId } = await params;
   const session = await auth();
   
   if (!session?.user || !['DOCTOR', 'NURSE', 'ADMIN'].includes(session.user.role)) redirect('/unauthorized');
