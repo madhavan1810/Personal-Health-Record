@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { createTRPCRouter, protectedProcedure } from './_base';
 import { TRPCError } from '@trpc/server';
-import { observable } from '@trpc/server/observable';
 
 export const notificationRouter = createTRPCRouter({
   
@@ -51,29 +50,5 @@ export const notificationRouter = createTRPCRouter({
       });
     }),
 
-  // Optional subscription endpoint (SSE/WS) to reuse existing Redis pub-sub
-  onNotification: protectedProcedure
-    .subscription(async ({ ctx }) => {
-      return observable<void>((emit) => {
-        // Here we would connect to Upstash Redis pub/sub if running in a stateful server (WS).
-        // Since we are Serverless/Edge by default, this will likely fail or immediately close on the client,
-        // triggering the graceful fallback to polling in NotificationBell.tsx.
-        
-        let sub: any;
-        try {
-          // Placeholder for real pub-sub logic
-          // emit.next();
-        } catch (err) {
-          emit.error(err);
-        }
-        
-        return () => {
-          // Cleanup subscription
-          if (sub) {
-            // sub.unsubscribe();
-          }
-        };
-      });
-    }),
 });
 

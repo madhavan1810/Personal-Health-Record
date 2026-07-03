@@ -1,0 +1,39 @@
+# TRPC Procedures Sync Audit
+
+| Router | Procedure | UI Usages |
+|---|---|---|
+| appointment | create | 10 files |
+| appointment | list | 9 files |
+| appointment | updateStatus | 2 files |
+| attachment | getUploadUrl | 1 files |
+| attachment | getDownloadUrl | 1 files |
+| attachment | listByPatient | 4 files |
+| attachment | summarizeWithAI | 1 files |
+| auth | logout | ⚠️ Orphaned |
+| auth | generateMfa | ⚠️ Orphaned |
+| auth | verifyAndEnableMfa | ⚠️ Orphaned |
+| lab | createOrder | 1 files |
+| lab | listOrders | 2 files |
+| lab | recordResult | ⚠️ Orphaned |
+| notification | list | 9 files |
+| notification | markAllAsRead | 1 files |
+| notification | markAsRead | 1 files |
+| patient | create | 10 files |
+| patient | list | 9 files |
+| patient | getById | 1 files |
+| patient | getMyProfile | ⚠️ Orphaned |
+| patient | softDelete | ⚠️ Orphaned |
+| patient | getCommonHealthInfo | ⚠️ Orphaned |
+| patient | updateCommonHealthInfo | ⚠️ Orphaned |
+| prescription | create | 10 files |
+| prescription | listByPatient | 4 files |
+| prescription | updateStatus | 2 files |
+| records | create | 10 files |
+| records | listByPatient | 4 files |
+| records | getDecryptedContent | ⚠️ Orphaned |
+| search | globalSearch | ⚠️ Orphaned |
+| user | me | 9 files |
+| user | changePassword | ⚠️ Orphaned |
+| user | listDoctors | ⚠️ Orphaned |
+| vitals | record | 4 files |
+| vitals | listByPatient | 4 files |

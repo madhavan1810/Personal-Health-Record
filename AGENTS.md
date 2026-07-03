@@ -11,9 +11,9 @@
 - **Author**: Madhavan Shivakumar
 - **Repo**: github.com/Madhavan-dev18/chr-system
 
-## Current Phase: Phase 1 (Foundation)
+## Current Phase: Phase 4 (Polish & Expansion)
 
-## Active Task: FS-001 — Auth System (NextAuth v5 + PostgreSQL)
+## Active Task: TBD — Awaiting next sprint directive
 
 ## Reference Documents
 - **Feature Specs**: `Rebuild/CHR_Feature_Specification.docx`
@@ -59,6 +59,7 @@
 - [x] FS-003: Patient Management (Database schema, tRPC routers, strict RBAC isolation)
 - [x] FS-004: Clinical Encounters & Records (AES-256-GCM encrypted notes)
 - [x] FS-005: AI Clinical Decision Support (Gemini 1.5 Flash / Ollama integration)
+- [x] FS-UI: Complete cross-role UI wiring (Patient Booking, Attachment Uploads, Notifications)
 
 ## Environment Variables (required)
 `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
