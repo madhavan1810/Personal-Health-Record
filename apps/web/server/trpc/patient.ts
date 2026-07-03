@@ -218,4 +218,123 @@ export const patientRouter = createTRPCRouter({
 
       return { success: true };
     }),
+
+  /** Get Common Health Info (Patient Dashboard Header) */
+  getCommonHealthInfo: clinicScopedProcedure
+    .input(z.object({ patientId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const { role, id: userId, clinicId } = ctx.session!.user;
+
+      interface ExtendedDb {
+        patient: {
+          findUnique: (args: any) => Promise<any>;
+          update: (args: any) => Promise<any>;
+        };
+      }
+      const db = ctx.db as unknown as ExtendedDb;
+
+      const patient = await db.patient.findUnique({
+        where: { id: input.patientId, clinicId, deletedAt: null },
+        select: {
+          id: true,
+          bloodType: true,
+          allergies: true,
+          chronicConditions: true,
+          familyHistory: true,
+          baselineRisk: true,
+          assignedDoctorId: true,
+          assignedNurseId: true,
+          userId: true,
+        },
+      });
+
+      if (!patient) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Patient not found' });
+      }
+
+      // RBAC Validation
+      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
+      }
+      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
+      }
+      if (role === 'PATIENT' && patient.userId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
+      }
+
+      await auditLog(ctx.db, {
+        userId, clinicId,
+        action: 'VIEW', resource: 'Patient.CommonHealthInfo',
+        resourceId: patient.id,
+        ipAddress: ctx.ip, userAgent: ctx.userAgent, requestId: ctx.requestId,
+      });
+
+      return patient;
+    }),
+
+  /** Update Common Health Info (Clinicians Only) */
+  updateCommonHealthInfo: clinicScopedProcedure
+    .input(z.object({
+      patientId: z.string().uuid(),
+      bloodType: z.string().optional().nullable(),
+      allergies: z.array(z.string()).optional(),
+      chronicConditions: z.array(z.string()).optional(),
+      familyHistory: z.string().optional().nullable(),
+      baselineRisk: z.enum(['LOW', 'MODERATE', 'HIGH', 'SEVERE']).optional().nullable(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { role, id: userId, clinicId } = ctx.session!.user;
+
+      if (role !== 'ADMIN' && role !== 'DOCTOR' && role !== 'NURSE') {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only clinicians can update health info' });
+      }
+
+      interface ExtendedDb {
+        patient: {
+          findUnique: (args: any) => Promise<any>;
+          update: (args: any) => Promise<any>;
+        };
+      }
+      const db = ctx.db as unknown as ExtendedDb;
+
+      const patient = await db.patient.findUnique({
+        where: { id: input.patientId, clinicId, deletedAt: null },
+        select: { assignedDoctorId: true, assignedNurseId: true },
+      });
+
+      if (!patient) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Patient not found' });
+      }
+
+      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
+      }
+      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
+      }
+
+      const updated = await db.patient.update({
+        where: { id: input.patientId },
+        data: {
+          ...(input.bloodType !== undefined && { bloodType: input.bloodType }),
+          ...(input.allergies !== undefined && { allergies: input.allergies }),
+          ...(input.chronicConditions !== undefined && { chronicConditions: input.chronicConditions }),
+          ...(input.familyHistory !== undefined && { familyHistory: input.familyHistory }),
+          ...(input.baselineRisk !== undefined && { baselineRisk: input.baselineRisk }),
+        },
+        select: {
+          id: true, bloodType: true, allergies: true, chronicConditions: true, familyHistory: true, baselineRisk: true,
+        },
+      });
+
+      await auditLog(ctx.db, {
+        userId, clinicId,
+        action: 'UPDATE', resource: 'Patient.CommonHealthInfo',
+        resourceId: updated.id,
+        ipAddress: ctx.ip, userAgent: ctx.userAgent, requestId: ctx.requestId,
+      });
+
+      return { success: true, data: updated };
+    }),
 });

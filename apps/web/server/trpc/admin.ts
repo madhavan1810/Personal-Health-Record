@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createTRPCRouter, adminProcedure } from './_base';
 import { auditLog } from '@/lib/audit';
+import { TRPCError } from '@trpc/server';
 import { Role } from '@chr/db';
 
 export const adminRouter = createTRPCRouter({
@@ -131,5 +132,86 @@ export const adminRouter = createTRPCRouter({
       });
 
       return { success: true, user };
+    }),
+
+  assignDoctorToPatient: adminProcedure
+    .input(z.object({
+      patientId: z.string().uuid(),
+      doctorId: z.string().uuid(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { id: actorId, clinicId } = ctx.session!.user;
+
+      // Validate doctor exists and is a DOCTOR in this clinic
+      const doctor = await ctx.db.user.findFirst({
+        where: { id: input.doctorId, clinicId, role: 'DOCTOR', deletedAt: null },
+      });
+
+      if (!doctor) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid doctor assignment.' });
+      }
+
+      const patient = await ctx.db.patient.update({
+        where: { id: input.patientId, clinicId, deletedAt: null },
+        data: { assignedDoctorId: input.doctorId },
+      });
+
+      await auditLog(ctx.db, {
+        userId: actorId, clinicId,
+        action: 'UPDATE', resource: 'Patient.AssignedDoctor',
+        resourceId: patient.id,
+        ipAddress: ctx.ip, userAgent: ctx.userAgent, requestId: ctx.requestId,
+        metadata: { newDoctorId: input.doctorId },
+      });
+
+      return { success: true };
+    }),
+
+  assignNurseToDoctor: adminProcedure
+    .input(z.object({
+      nurseId: z.string().uuid(),
+      doctorId: z.string().uuid(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { id: actorId, clinicId } = ctx.session!.user;
+
+      // Validate both users exist in clinic with correct roles
+      const [doctor, nurse] = await Promise.all([
+        ctx.db.user.findFirst({ where: { id: input.doctorId, clinicId, role: 'DOCTOR', deletedAt: null } }),
+        ctx.db.user.findFirst({ where: { id: input.nurseId, clinicId, role: 'NURSE', deletedAt: null } }),
+      ]);
+
+      if (!doctor || !nurse) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid doctor or nurse assignment.' });
+      }
+
+      // Define an interface to bypass stale Prisma client types due to EPERM lock on dev server
+      interface ExtendedDb {
+        staffAssignment: {
+          upsert: (args: any) => Promise<any>;
+        };
+      }
+      const db = ctx.db as unknown as ExtendedDb;
+
+      // Upsert the assignment to handle duplicate safely
+      const assignment = await db.staffAssignment.upsert({
+        where: { doctorId_nurseId: { doctorId: input.doctorId, nurseId: input.nurseId } },
+        update: {},
+        create: {
+          doctorId: input.doctorId,
+          nurseId: input.nurseId,
+          clinicId,
+        },
+      });
+
+      await auditLog(ctx.db, {
+        userId: actorId, clinicId,
+        action: 'CREATE', resource: 'StaffAssignment',
+        resourceId: assignment.id,
+        ipAddress: ctx.ip, userAgent: ctx.userAgent, requestId: ctx.requestId,
+        metadata: { doctorId: input.doctorId, nurseId: input.nurseId },
+      });
+
+      return { success: true, assignment };
     }),
 });

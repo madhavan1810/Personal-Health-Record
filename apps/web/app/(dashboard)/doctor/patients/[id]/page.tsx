@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { formatDate, formatDateTime, calculateAge } from '@/lib/utils';
 import Link from 'next/link';
 import { FileText, Activity, Pill, FlaskConical, Calendar, User } from 'lucide-react';
+import PatientCommonHealthHeader from '@/components/patient/PatientCommonHealthHeader';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -51,6 +52,8 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
         subtitle={`MRN: ${patient.mrn} · ${calculateAge(patient.dob)}y · ${patient.gender}`}
       />
       <div className="p-6 space-y-5">
+        <PatientCommonHealthHeader patientId={patient.id} />
+        
         {/* Demographics card */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="card col-span-2">
@@ -61,7 +64,6 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
               {[
                 ['Date of Birth', formatDate(patient.dob)],
-                ['Blood Type', patient.bloodType ?? '—'],
                 ['Gender', patient.gender],
                 ['Phone', patient.phone ?? '—'],
                 ['Email', patient.email ?? '—'],
@@ -73,16 +75,6 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
                 </div>
               ))}
             </div>
-            {patient.allergies.length > 0 && (
-              <div className="mt-4">
-                <p className="label text-2xs mb-1">Known Allergies</p>
-                <div className="flex flex-wrap gap-2">
-                  {patient.allergies.map((a: any) => (
-                    <span key={a} className="badge badge-red">{a}</span>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Latest Vitals */}

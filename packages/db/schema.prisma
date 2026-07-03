@@ -1,6 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
-  output   = "./generated/client"
+  provider      = "prisma-client-js"
+  output        = "./generated/client"
   binaryTargets = ["native", "windows", "debian-openssl-3.0.x", "linux-musl"]
 }
 
@@ -36,23 +36,31 @@ enum MessageDirection {
   DOCTOR_TO_PATIENT
 }
 
-model Clinic {
-  id        String    @id @default(uuid()) @db.Uuid // Using standard UUID for simplicity, would ideally be UUID v7 generated in TS
-  name      String
-  slug      String    @unique
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now()) @db.Timestamptz
-  updatedAt DateTime  @updatedAt @db.Timestamptz
+enum BaselineRisk {
+  LOW
+  MODERATE
+  HIGH
+  SEVERE
+}
 
-  users          User[]
-  auditLogs      AuditLog[]
-  patients       Patient[]
-  vitals         Vitals[]
-  medicalRecords MedicalRecord[]
-  appointments   Appointment[]
-  prescriptions  Prescription[]
-  labResults     LabResult[]
-  notifications  Notification[]
+model Clinic {
+  id        String   @id @default(uuid()) @db.Uuid // Using standard UUID for simplicity, would ideally be UUID v7 generated in TS
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  users           User[]
+  auditLogs       AuditLog[]
+  patients        Patient[]
+  vitals          Vitals[]
+  medicalRecords  MedicalRecord[]
+  appointments    Appointment[]
+  prescriptions   Prescription[]
+  labResults      LabResult[]
+  notifications   Notification[]
+  StaffAssignment StaffAssignment[]
 
   @@map("clinics")
 }
@@ -64,7 +72,7 @@ model User {
   role         Role
   clinicId     String?   @db.Uuid
   isActive     Boolean   @default(true)
-  mfaSecret    Bytes?    // Encrypted AES-256-GCM
+  mfaSecret    Bytes? // Encrypted AES-256-GCM
   mfaEnabled   Boolean   @default(false)
   lastLoginAt  DateTime? @db.Timestamptz
   failedLogins Int       @default(0)
@@ -74,21 +82,24 @@ model User {
   updatedAt    DateTime  @updatedAt @db.Timestamptz
   version      Int       @default(1)
 
-  clinic       Clinic?   @relation(fields: [clinicId], references: [id])
-  auditLogs    AuditLog[]
+  clinic    Clinic?    @relation(fields: [clinicId], references: [id])
+  auditLogs AuditLog[]
 
   // Reverse relations for Phase 2
-  patientProfile Patient?  @relation(name: "PatientUserLink")
-  patientsAsDoctor Patient[] @relation(name: "AssignedDoctor")
-  patientsAsNurse Patient[] @relation(name: "AssignedNurse")
-  recordedVitals Vitals[]
-  doctorAppointments Appointment[] @relation(name: "DoctorAppointments")
-  doctorPrescriptions Prescription[] @relation(name: "DoctorPrescriptions")
-  orderedLabs    LabResult[] @relation(name: "OrderedLabs")
-  resultedLabs   LabResult[] @relation(name: "ResultedLabs")
-  notifications  Notification[]
-  authoredRecords MedicalRecord[]
-  doctorMessages Message[] @relation(name: "DoctorMessages")
+  patientProfile      Patient?        @relation(name: "PatientUserLink")
+  patientsAsDoctor    Patient[]       @relation(name: "AssignedDoctor")
+  patientsAsNurse     Patient[]       @relation(name: "AssignedNurse")
+  recordedVitals      Vitals[]
+  doctorAppointments  Appointment[]   @relation(name: "DoctorAppointments")
+  doctorPrescriptions Prescription[]  @relation(name: "DoctorPrescriptions")
+  orderedLabs         LabResult[]     @relation(name: "OrderedLabs")
+  resultedLabs        LabResult[]     @relation(name: "ResultedLabs")
+  notifications       Notification[]
+  authoredRecords     MedicalRecord[]
+  doctorMessages      Message[]       @relation(name: "DoctorMessages")
+
+  doctorAssigns StaffAssignment[] @relation(name: "DoctorAssigns")
+  nurseAssigns  StaffAssignment[] @relation(name: "NurseAssigns")
 
   @@index([clinicId, deletedAt])
   @@index([email])
@@ -108,8 +119,8 @@ model AuditLog {
   metadata   Json?
   timestamp  DateTime    @default(now()) @db.Timestamptz
 
-  user       User?       @relation(fields: [userId], references: [id])
-  clinic     Clinic?     @relation(fields: [clinicId], references: [id])
+  user   User?   @relation(fields: [userId], references: [id])
+  clinic Clinic? @relation(fields: [clinicId], references: [id])
 
   // NOTE: In a real production DB, this would be a BRIN index.
   // Prisma doesn't natively support BRIN index creation yet, so we use a regular btree index for now.
@@ -118,43 +129,47 @@ model AuditLog {
 }
 
 model Patient {
-  id               String    @id @default(uuid()) @db.Uuid
-  mrn              String    @unique
-  firstName        String
-  lastName         String
-  dob              DateTime  @db.Date
-  gender           String
-  bloodType        String?
-  allergies        String[]
+  id                String        @id @default(uuid()) @db.Uuid
+  mrn               String        @unique
+  firstName         String
+  lastName          String
+  dob               DateTime      @db.Date
+  gender            String
+  bloodType         String?
+  allergies         String[]
+  chronicConditions String[]
+  familyHistory     String?
+  baselineRisk      BaselineRisk?
+
   phone            String?
   email            String?
   address          String?
   emergencyContact String?
-  
+
   // Relationships
-  clinicId         String    @db.Uuid
-  clinic           Clinic    @relation(fields: [clinicId], references: [id])
-  
-  userId           String?   @unique @db.Uuid // If they have portal access
-  user             User?     @relation(name: "PatientUserLink", fields: [userId], references: [id])
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
 
-  assignedDoctorId String?   @db.Uuid
-  assignedDoctor   User?     @relation(name: "AssignedDoctor", fields: [assignedDoctorId], references: [id])
+  userId String? @unique @db.Uuid // If they have portal access
+  user   User?   @relation(name: "PatientUserLink", fields: [userId], references: [id])
 
-  assignedNurseId  String?   @db.Uuid
-  assignedNurse    User?     @relation(name: "AssignedNurse", fields: [assignedNurseId], references: [id])
+  assignedDoctorId String? @db.Uuid
+  assignedDoctor   User?   @relation(name: "AssignedDoctor", fields: [assignedDoctorId], references: [id])
 
-  vitals           Vitals[]
-  medicalRecords   MedicalRecord[]
-  appointments     Appointment[]
-  prescriptions    Prescription[]
-  labResults       LabResult[]
-  messages         Message[] @relation(name: "PatientMessages")
+  assignedNurseId String? @db.Uuid
+  assignedNurse   User?   @relation(name: "AssignedNurse", fields: [assignedNurseId], references: [id])
 
-  createdAt        DateTime  @default(now()) @db.Timestamptz
-  updatedAt        DateTime  @updatedAt @db.Timestamptz
-  deletedAt        DateTime? @db.Timestamptz
-  version          Int       @default(1)
+  vitals         Vitals[]
+  medicalRecords MedicalRecord[]
+  appointments   Appointment[]
+  prescriptions  Prescription[]
+  labResults     LabResult[]
+  messages       Message[]       @relation(name: "PatientMessages")
+
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime  @updatedAt @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
+  version   Int       @default(1)
 
   @@index([clinicId, deletedAt])
   @@index([mrn])
@@ -164,28 +179,28 @@ model Patient {
 }
 
 model Vitals {
-  id               String    @id @default(uuid()) @db.Uuid
-  
-  patientId        String    @db.Uuid
-  patient          Patient   @relation(fields: [patientId], references: [id])
+  id String @id @default(uuid()) @db.Uuid
 
-  recordedById     String    @db.Uuid
-  recordedBy       User      @relation(fields: [recordedById], references: [id])
+  patientId String  @db.Uuid
+  patient   Patient @relation(fields: [patientId], references: [id])
 
-  recordedAt       DateTime  @default(now()) @db.Timestamptz
-  
-  bpSystolic       Int?
-  bpDiastolic      Int?
-  heartRate        Int?
-  spo2             Int?
-  temperatureF     Float?
-  respiratoryRate  Int?
-  weightKg         Float?
-  heightCm         Float?
-  notes            String?
+  recordedById String @db.Uuid
+  recordedBy   User   @relation(fields: [recordedById], references: [id])
 
-  clinicId         String    @db.Uuid
-  clinic           Clinic    @relation(fields: [clinicId], references: [id])
+  recordedAt DateTime @default(now()) @db.Timestamptz
+
+  bpSystolic      Int?
+  bpDiastolic     Int?
+  heartRate       Int?
+  spo2            Int?
+  temperatureF    Float?
+  respiratoryRate Int?
+  weightKg        Float?
+  heightCm        Float?
+  notes           String?
+
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
 
   @@index([patientId, recordedAt(sort: Desc)])
   @@index([clinicId])
@@ -193,31 +208,31 @@ model Vitals {
 }
 
 model MedicalRecord {
-  id               String    @id @default(uuid()) @db.Uuid
-  
-  patientId        String    @db.Uuid
-  patient          Patient   @relation(fields: [patientId], references: [id])
+  id String @id @default(uuid()) @db.Uuid
 
-  doctorId         String    @db.Uuid
-  doctor           User      @relation(fields: [doctorId], references: [id])
+  patientId String  @db.Uuid
+  patient   Patient @relation(fields: [patientId], references: [id])
 
-  recordType       String    // e.g. "SOAP_NOTE", "CONSULTATION"
-  
+  doctorId String @db.Uuid
+  doctor   User   @relation(fields: [doctorId], references: [id])
+
+  recordType String // e.g. "SOAP_NOTE", "CONSULTATION"
+
   // Encrypted fields (AES-256-GCM)
   encryptedContent Bytes
   iv               Bytes
   authTag          Bytes
 
-  diagnosisCodes   String[]  // e.g. ["I21.9", "E11.9"]
-  attachments      String[]  // S3 object keys
+  diagnosisCodes String[] // e.g. ["I21.9", "E11.9"]
+  attachments    String[] // S3 object keys
 
-  clinicId         String    @db.Uuid
-  clinic           Clinic    @relation(fields: [clinicId], references: [id])
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
 
-  version          Int       @default(1)
-  createdAt        DateTime  @default(now()) @db.Timestamptz
-  updatedAt        DateTime  @updatedAt @db.Timestamptz
-  deletedAt        DateTime? @db.Timestamptz
+  version   Int       @default(1)
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime  @updatedAt @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
 
   @@index([patientId, createdAt(sort: Desc)])
   @@index([clinicId, deletedAt])
@@ -243,28 +258,28 @@ enum AppointmentType {
 }
 
 model Appointment {
-  id               String            @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  patientId        String            @db.Uuid
-  patient          Patient           @relation(fields: [patientId], references: [id])
+  patientId String  @db.Uuid
+  patient   Patient @relation(fields: [patientId], references: [id])
 
-  doctorId         String            @db.Uuid
-  doctor           User              @relation(name: "DoctorAppointments", fields: [doctorId], references: [id])
+  doctorId String @db.Uuid
+  doctor   User   @relation(name: "DoctorAppointments", fields: [doctorId], references: [id])
 
-  scheduledStart   DateTime          @db.Timestamptz
-  scheduledEnd     DateTime          @db.Timestamptz
+  scheduledStart DateTime @db.Timestamptz
+  scheduledEnd   DateTime @db.Timestamptz
 
-  status           AppointmentStatus @default(PENDING)
-  type             AppointmentType   @default(CONSULTATION)
-  reason           String?
-  notes            String?
-  cancelReason     String?
+  status       AppointmentStatus @default(PENDING)
+  type         AppointmentType   @default(CONSULTATION)
+  reason       String?
+  notes        String?
+  cancelReason String?
 
-  clinicId         String            @db.Uuid
-  clinic           Clinic            @relation(fields: [clinicId], references: [id])
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
 
-  createdAt        DateTime          @default(now()) @db.Timestamptz
-  updatedAt        DateTime          @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([doctorId, scheduledStart])
   @@index([patientId, scheduledStart])
@@ -275,33 +290,33 @@ model Appointment {
 // ── FS-007 Prescription Management ─────────────────────────────────
 
 model Prescription {
-  id               String    @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  patientId        String    @db.Uuid
-  patient          Patient   @relation(fields: [patientId], references: [id])
+  patientId String  @db.Uuid
+  patient   Patient @relation(fields: [patientId], references: [id])
 
-  doctorId         String    @db.Uuid
-  doctor           User      @relation(name: "DoctorPrescriptions", fields: [doctorId], references: [id])
+  doctorId String @db.Uuid
+  doctor   User   @relation(name: "DoctorPrescriptions", fields: [doctorId], references: [id])
 
-  medicationName   String
-  dosage           String
-  unit             String
-  frequency        String
-  route            String?
-  startDate        DateTime  @db.Date
-  endDate          DateTime? @db.Date
-  isActive         Boolean   @default(true)
-  notes            String?
-  icd10Code        String?
+  medicationName String
+  dosage         String
+  unit           String
+  frequency      String
+  route          String?
+  startDate      DateTime  @db.Date
+  endDate        DateTime? @db.Date
+  isActive       Boolean   @default(true)
+  notes          String?
+  icd10Code      String?
 
   discontinuedAt   DateTime? @db.Timestamptz
   discontinuedById String?   @db.Uuid
 
-  clinicId         String    @db.Uuid
-  clinic           Clinic    @relation(fields: [clinicId], references: [id])
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
 
-  createdAt        DateTime  @default(now()) @db.Timestamptz
-  updatedAt        DateTime  @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([patientId, isActive])
   @@index([clinicId])
@@ -317,34 +332,34 @@ enum LabStatus {
 }
 
 model LabResult {
-  id                 String    @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  patientId          String    @db.Uuid
-  patient            Patient   @relation(fields: [patientId], references: [id])
+  patientId String  @db.Uuid
+  patient   Patient @relation(fields: [patientId], references: [id])
 
   testName           String
-  resultValue        String?   // Numeric or text result
+  resultValue        String? // Numeric or text result
   unit               String?
   referenceRangeLow  Float?
   referenceRangeHigh Float?
   isAbnormal         Boolean   @default(false)
   status             LabStatus @default(PENDING)
 
-  orderedById        String    @db.Uuid
-  orderedBy          User      @relation(name: "OrderedLabs", fields: [orderedById], references: [id])
+  orderedById String @db.Uuid
+  orderedBy   User   @relation(name: "OrderedLabs", fields: [orderedById], references: [id])
 
-  resultedById       String?   @db.Uuid
-  resultedBy         User?     @relation(name: "ResultedLabs", fields: [resultedById], references: [id])
+  resultedById String? @db.Uuid
+  resultedBy   User?   @relation(name: "ResultedLabs", fields: [resultedById], references: [id])
 
-  orderedAt          DateTime  @default(now()) @db.Timestamptz
-  resultedAt         DateTime? @db.Timestamptz
-  reviewedAt         DateTime? @db.Timestamptz
+  orderedAt  DateTime  @default(now()) @db.Timestamptz
+  resultedAt DateTime? @db.Timestamptz
+  reviewedAt DateTime? @db.Timestamptz
 
-  clinicId           String    @db.Uuid
-  clinic             Clinic    @relation(fields: [clinicId], references: [id])
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
 
-  createdAt          DateTime  @default(now()) @db.Timestamptz
-  updatedAt          DateTime  @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([patientId, orderedAt(sort: Desc)])
   @@index([clinicId, status])
@@ -362,21 +377,21 @@ enum NotificationType {
 }
 
 model Notification {
-  id        String           @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  userId    String           @db.Uuid
-  user      User             @relation(fields: [userId], references: [id])
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
 
-  title     String
-  message   String
-  type      NotificationType @default(SYSTEM)
-  isRead    Boolean          @default(false)
-  link      String?
+  title   String
+  message String
+  type    NotificationType @default(SYSTEM)
+  isRead  Boolean          @default(false)
+  link    String?
 
-  clinicId  String?          @db.Uuid
-  clinic    Clinic?          @relation(fields: [clinicId], references: [id])
+  clinicId String? @db.Uuid
+  clinic   Clinic? @relation(fields: [clinicId], references: [id])
 
-  createdAt DateTime         @default(now()) @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
 
   @@index([userId, isRead, createdAt(sort: Desc)])
   @@index([clinicId])
@@ -386,24 +401,43 @@ model Notification {
 // ── FS-011 Secure Messaging ────────────────────────────────────────
 
 model Message {
-  id        String           @id @default(uuid()) @db.Uuid
-  
-  patientId String           @db.Uuid
-  patient   Patient          @relation(name: "PatientMessages", fields: [patientId], references: [id])
-  
-  doctorId  String           @db.Uuid
-  doctor    User             @relation(name: "DoctorMessages", fields: [doctorId], references: [id])
-  
+  id String @id @default(uuid()) @db.Uuid
+
+  patientId String  @db.Uuid
+  patient   Patient @relation(name: "PatientMessages", fields: [patientId], references: [id])
+
+  doctorId String @db.Uuid
+  doctor   User   @relation(name: "DoctorMessages", fields: [doctorId], references: [id])
+
   content   String
   direction MessageDirection
   readAt    DateTime?        @db.Timestamptz
-  
-  createdAt DateTime         @default(now()) @db.Timestamptz
-  deletedAt DateTime?        @db.Timestamptz
+
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
 
   @@index([patientId, createdAt(sort: Desc)])
   @@index([doctorId, createdAt(sort: Desc)])
   @@map("messages")
 }
 
+// ── Staff Assignments ──────────────────────────────────────────────
 
+model StaffAssignment {
+  id String @id @default(uuid()) @db.Uuid
+
+  doctorId String @db.Uuid
+  doctor   User   @relation(name: "DoctorAssigns", fields: [doctorId], references: [id])
+
+  nurseId String @db.Uuid
+  nurse   User   @relation(name: "NurseAssigns", fields: [nurseId], references: [id])
+
+  clinicId String @db.Uuid
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([doctorId, nurseId])
+  @@index([clinicId])
+  @@map("staff_assignments")
+}
