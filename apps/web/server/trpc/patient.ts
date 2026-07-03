@@ -134,6 +134,15 @@ export const patientRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const { role, id: userId, clinicId } = ctx.session!.user;
 
+      let searchUUID: string | undefined;
+      if (input?.search) {
+        if (input.search.startsWith('chr:patient:')) {
+          searchUUID = input.search.replace('chr:patient:', '');
+        } else if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.search)) {
+          searchUUID = input.search;
+        }
+      }
+
       const where: any = {
         clinicId,
         deletedAt: null,
@@ -145,6 +154,7 @@ export const patientRouter = createTRPCRouter({
                 { mrn: { contains: input.search, mode: 'insensitive' } },
                 { email: { contains: input.search, mode: 'insensitive' } },
                 { phone: { contains: input.search } },
+                ...(searchUUID ? [{ id: searchUUID }] : []),
               ],
             }
           : {}),

@@ -193,6 +193,14 @@ export default function ReceptionistAppointments() {
                   }`}>
                     {apt.status}
                   </span>
+                  
+                  <a 
+                    href={`/api/print/appointment/${apt.id}`}
+                    target="_blank"
+                    className="px-3 py-1.5 text-[#4A90D9] bg-white rounded-lg shadow-sm border border-border text-xs font-bold hover:border-[#4A90D9] transition-colors"
+                  >
+                    Print Summary
+                  </a>
                 </div>
               </div>
             ))

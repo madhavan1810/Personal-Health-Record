@@ -90,6 +90,14 @@ export default function DoctorAppointments() {
                     </button>
                   )}
 
+                  <a 
+                    href={`/api/print/appointment/${apt.id}`}
+                    target="_blank"
+                    className="px-4 py-2 bg-white text-[#4A90D9] font-bold text-xs rounded-lg shadow-sm border border-border hover:border-[#4A90D9]"
+                  >
+                    Print Summary
+                  </a>
+                  
                   <Link 
                     href={`/doctor/patients/${apt.patient.mrn}`}
                     className="px-6 py-3 text-white font-semibold text-sm rounded-xl transition-all hover:-translate-y-0.5 active:scale-95"

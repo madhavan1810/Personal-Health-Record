@@ -32,7 +32,7 @@ export default async function AdminPatientsPage() {
             <table className="data-table">
               <thead><tr>
                 <th>MRN</th><th>Name</th><th>Age</th><th>Gender</th>
-                <th>Assigned Doctor</th><th>Registered</th>
+                <th>Assigned Doctor</th><th>Registered</th><th>Actions</th>
               </tr></thead>
               <tbody>
                 {patients.map((p: any) => (
@@ -43,6 +43,16 @@ export default async function AdminPatientsPage() {
                     <td>{p.gender}</td>
                     <td className="text-xs">{p.assignedDoctor?.email ?? <span className="text-muted">Unassigned</span>}</td>
                     <td className="text-xs text-muted">{formatDate(p.createdAt)}</td>
+                    <td>
+                      <a
+                        href={`/api/patient-card/${p.id}`}
+                        target="_blank"
+                        className="px-3 py-1.5 text-accent bg-surface-hover rounded-md text-xs font-bold hover:bg-border transition-colors"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Print ID Card
+                      </a>
+                    </td>
                   </tr>
                 ))}
                 {patients.length === 0 && (

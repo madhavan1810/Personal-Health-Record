@@ -30,6 +30,9 @@ enum AuditAction {
   EXPORT
   ROLE_CHANGE
   AI_CALL
+  EXPORT_RECORD_PDF
+  PRINT_APPOINTMENT_SUMMARY
+  PRINT_PATIENT_CARD
 }
 
 enum MessageDirection {

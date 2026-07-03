@@ -61,6 +61,14 @@
 - [x] FS-005: AI Clinical Decision Support (Gemini 1.5 Flash / Ollama integration)
 - [x] FS-UI: Complete cross-role UI wiring (Patient Booking, Attachment Uploads, Notifications)
 
+## Phase 4 Checklist (Completed)
+- [x] Task 1: Tiptap rich-text clinical record editor + viewer
+- [x] Task 2: Admin "Admit Patient" 4-step flow
+- [x] Task 3: PDF export of patient records
+- [x] Task 4: Email notifications via Resend
+- [x] Task 5: Print-friendly appointment summary
+- [x] Task 6: QR code patient ID card
+
 ## Environment Variables (required)
 `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`,

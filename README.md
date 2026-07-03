@@ -39,6 +39,12 @@ A **production-grade, HIPAA-aligned** Electronic Health Record (EHR) platform bu
 - **MFA**: TOTP via `otplib`, compatible with Google Authenticator / Authy.
 - **Multi-tenant isolation**: Prisma Client Extension enforces `clinicId` on every query via `AsyncLocalStorage`.
 - **PHI Scrubbing**: Regex-based PHI scrubber strips names, phones, emails, SSNs, addresses before any AI API call.
+- **Features**:
+  - Tiptap structured SOAP medical records
+  - PDF export for clinical records
+  - Resend email notifications for appointments, labs, and registration
+  - Print-friendly appointment summaries
+  - Scannable QR code patient ID cards
 - **Audit Trail**: Every login, view, create, update, delete is written to `AuditLog`. On DB failure, falls back to Upstash Redis DLQ.
 - **Rate limiting**: Edge middleware (Upstash Ratelimit) + tRPC-layer (20 req/10s standard, 5 req/min for strict routes).
 - **Security headers**: `next.config.ts` sets CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.

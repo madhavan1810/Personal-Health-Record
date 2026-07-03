@@ -50,6 +50,15 @@ export function AdmitPatientStepper() {
 
   const handleCreatePatient = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (newPatient.phone && searchResults?.patients) {
+      const isDuplicatePhone = searchResults.patients.some(p => p.phone === newPatient.phone);
+      if (isDuplicatePhone) {
+        const proceed = window.confirm("Patient with this phone number already exists. Proceed?");
+        if (!proceed) return;
+      }
+    }
+
     try {
       const patient = await createPatient.mutateAsync(newPatient);
       setSelectedPatientId(patient.id);
@@ -302,15 +311,55 @@ export function AdmitPatientStepper() {
                 recordType="SOAP_NOTE"
                 appointmentId={createdAppointmentId || undefined}
                 onSuccess={() => {
-                  alert('Admission Flow Complete!');
-                  router.push('/admin/patients');
+                  setStep(5);
                 }}
               />
             </div>
 
             <div className="pt-4 text-center">
-              <button type="button" onClick={() => router.push('/admin/patients')} className="px-6 py-3 text-[#9898B8] font-bold text-sm hover:text-[#1E2035]">
+              <button type="button" onClick={() => setStep(5)} className="px-6 py-3 text-[#9898B8] font-bold text-sm hover:text-[#1E2035]">
                 Skip Notes & Finish
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 5: Success Summary */}
+        {step === 5 && selectedPatientId && (
+          <div className="space-y-6 text-center">
+            <CheckCircle className="w-16 h-16 text-[#27AE60] mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-[#1E2035]">Patient Admitted Successfully</h2>
+            <p className="text-[#9898B8]">The patient has been registered, assigned, and booked.</p>
+            
+            <div className="flex flex-col gap-3 justify-center items-center mt-8">
+              <button 
+                onClick={() => router.push(`/doctor/patients/${selectedPatientId}`)}
+                className="px-8 py-3 text-white font-bold text-sm rounded-xl w-64 transition-all hover:-translate-y-0.5 active:scale-95" 
+                style={{ background: '#4A90D9', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }}
+              >
+                View Patient Chart
+              </button>
+              
+              <a 
+                href={`/api/patient-card/${selectedPatientId}`}
+                target="_blank"
+                className="px-8 py-3 font-bold text-sm rounded-xl w-64 transition-all hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2"
+                style={{ background: '#EEF0F5', color: '#1E2035', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }}
+              >
+                Print ID Card
+              </a>
+              
+              <button 
+                onClick={() => {
+                  setStep(1);
+                  setSelectedPatientId(null);
+                  setCreatedAppointmentId(null);
+                  setSearchQuery('');
+                  setNewPatient({ firstName: '', lastName: '', dob: '', gender: 'MALE', phone: '', email: '' });
+                }}
+                className="px-8 py-3 text-[#9898B8] font-bold text-sm hover:text-[#1E2035]"
+              >
+                Admit Another Patient
               </button>
             </div>
           </div>
