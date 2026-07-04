@@ -68,10 +68,12 @@ jobs:
       working-directory: packages/db
       env:
         DATABASE_URL: "postgresql://postgres:password@localhost:5432/chr-test"
+        DIRECT_URL: "postgresql://postgres:password@localhost:5432/chr-test"
 
     - name: Run Integration Tests
       run: npm run test -w apps/web
       env:
         DATABASE_URL: "postgresql://postgres:password@localhost:5432/chr-test"
+        DIRECT_URL: "postgresql://postgres:password@localhost:5432/chr-test"
         AUTH_SECRET: "dummy_secret_for_test_32_characters_long"
         RECORD_ENCRYPTION_KEY: "OEZhTEJrdVlBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
