@@ -46,24 +46,51 @@ export const aiRouter = createTRPCRouter({
           patientId: input.patientId,
           doctorId: userId,
           recordType: 'AI_SUMMARY',
-          encryptedContent: new Uint8Array(ciphertext),
-          iv: new Uint8Array(iv),
-          authTag: new Uint8Array(authTag),
+          encryptedContent: Buffer.from(ciphertext),
+          iv: Buffer.from(iv),
+          authTag: Buffer.from(authTag),
           clinicId,
         }
       });
 
       // 4. Create Notification
-      await ctx.db.notification.create({
-        data: {
-          userId,
-          clinicId,
-          title: 'AI Analysis Complete',
-          message: `CDS analysis for patient ${patient.firstName} ${patient.lastName} is ready for review.`,
-          type: 'SYSTEM',
-          link: `/patient/${patient.id}/records`
+      const emergent = aiResult.differentials.find((d: any) => d.urgency === 'EMERGENT');
+      const urgent = aiResult.differentials.find((d: any) => d.urgency === 'URGENT');
+      const highestUrgencyDiff = emergent || urgent;
+      
+      const hasCriticalFinding = aiResult.red_flags.length > 0 || !!highestUrgencyDiff;
+
+      if (hasCriticalFinding) {
+        let alertMessage = `CDS flagged `;
+        if (highestUrgencyDiff) {
+          alertMessage += `${highestUrgencyDiff.diagnosis} (${highestUrgencyDiff.urgency})`;
+        } else if (aiResult.red_flags.length > 0) {
+          alertMessage += `Red Flag: ${aiResult.red_flags[0]}`;
         }
-      });
+        alertMessage += ` for ${patient.firstName} ${patient.lastName} — review immediately.`;
+
+        await ctx.db.notification.create({
+          data: {
+            userId,
+            clinicId,
+            title: 'AI Flagged Critical Finding',
+            message: alertMessage,
+            type: 'AI_CRITICAL_FLAG',
+            link: `/patient/${patient.id}/records`
+          }
+        });
+      } else {
+        await ctx.db.notification.create({
+          data: {
+            userId,
+            clinicId,
+            title: 'AI Analysis Complete',
+            message: `CDS analysis for patient ${patient.firstName} ${patient.lastName} is ready for review.`,
+            type: 'SYSTEM',
+            link: `/patient/${patient.id}/records`
+          }
+        });
+      }
 
       // 5. Audit Log
       await auditLog(ctx.db, {
