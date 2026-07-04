@@ -44,3 +44,11 @@ Thumbs.db
 # Temp Sandbox Build Directory
 .tmp/
 
+# Agent scratch artifacts - never commit
+council-report-*.html
+council-transcript-*.md
+SYNC_AUDIT.md
+fix.js
+fix_*.js
+fix_*.py
+EOF
