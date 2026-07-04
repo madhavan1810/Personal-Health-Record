@@ -12,7 +12,7 @@ vi.mock('@upstash/ratelimit', () => {
 
 import { appRouter } from '../../server/trpc/router';
 import { prisma, tenantStorage } from '../../lib/prisma';
-import { encryptRecord } from '../../lib/crypto';
+import { encryptRecord } from '@chr/crypto';
 
 describe('TRPC Clinic Isolation Boundary', () => {
   let clinicAId: string;
