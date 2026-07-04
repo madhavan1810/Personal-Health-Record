@@ -29,4 +29,32 @@ describe('Auth Router', () => {
     vi.clearAllMocks();
   });
 
+  describe('logout', () => {
+    it('rejects an unauthenticated caller', async () => {
+      const caller = createCaller(null);
+      await expect(caller.auth.logout()).rejects.toThrow();
+    });
+
+    it('audit-logs the logout and returns success for an authenticated caller', async () => {
+      const session = {
+        user: { id: 'user-1', clinicId: 'clinic-1', role: 'DOCTOR' },
+      };
+      const caller = createCaller(session);
+
+      const result = await caller.auth.logout();
+
+      expect(result).toEqual({ success: true });
+      // logout is audited twice by design: once generically by the shared
+      // auditMiddleware (_base.ts) applied to every protected mutation, and
+      // once explicitly inside the logout handler itself for a dedicated
+      // LOGOUT entry. Assert the explicit LOGOUT entry is among the calls
+      // rather than assuming a call count of exactly one.
+      expect(mockDb.auditLog.create).toHaveBeenCalled();
+      const logoutCall = mockDb.auditLog.create.mock.calls.find(
+        (call: any[]) => call[0].data.action === 'LOGOUT'
+      );
+      expect(logoutCall).toBeDefined();
+      expect(logoutCall![0].data.userId).toBe('user-1');
+    });
+  });
 });
