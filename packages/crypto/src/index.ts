@@ -1,9 +1,10 @@
 import crypto from 'crypto';
-import { env } from './env';
 
 // The key is loaded once at module init and cached.
 const encryptionKey: Buffer = (() => {
-  const key = Buffer.from(env.RECORD_ENCRYPTION_KEY, 'base64');
+  const keyStr = process.env.RECORD_ENCRYPTION_KEY;
+  if (!keyStr) throw new Error('[crypto] RECORD_ENCRYPTION_KEY is missing');
+  const key = Buffer.from(keyStr, 'base64');
   if (key.length !== 32) {
     throw new Error(
       '[crypto] RECORD_ENCRYPTION_KEY must decode to exactly 32 bytes. ' +
@@ -64,7 +65,6 @@ export function unpackEncryptedBlob(blob: Buffer): EncryptedBlob {
   const ciphertext = Buffer.from(blob.subarray(28));
   return { iv, authTag, ciphertext };
 }
-
 
 // ── Secure comparison ────────────────────────────────────────────
 

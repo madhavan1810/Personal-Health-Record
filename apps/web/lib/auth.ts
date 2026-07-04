@@ -1,7 +1,7 @@
 import NextAuth, { CredentialsSignin } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
-import { prisma } from './prisma';
+import { prisma, withTenantBypass } from './prisma';
 import { auditLog } from './audit';
 import { checkRateLimit, incrementRateLimit, resetRateLimit } from './rate-limit';
 import { redis } from './redis';
@@ -53,9 +53,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         // ── 2. Lookup user ────────────────────────────────────────
-        const user = await prisma.user.findFirst({
+        const user = await withTenantBypass(() => prisma.user.findFirst({
           where: { email, deletedAt: null },
-        });
+        }));
 
         if (!user) {
           await auditLog(prisma, {
@@ -82,10 +82,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           const lockedUntil =
             failedLogins >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
 
-          await prisma.user.update({
+          await withTenantBypass(() => prisma.user.update({
             where: { id: user.id },
             data: { failedLogins, lockedUntil },
-          });
+          }));
 
           try {
             await incrementRateLimit(email);
@@ -108,14 +108,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
 
         // ── 6. Success ─────────────────────────────────────────────
-        await prisma.user.update({
+        await withTenantBypass(() => prisma.user.update({
           where: { id: user.id },
           data: {
             failedLogins: 0,
             lockedUntil: null,
             lastLoginAt: new Date(),
           },
-        });
+        }));
 
         try {
           await resetRateLimit(email);

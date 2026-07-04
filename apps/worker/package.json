@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@chr/crypto": "workspace:*",
     "@chr/db": "workspace:*",
+    "@chr/pdf": "workspace:*",
     "@upstash/qstash": "^2.6.2",
     "@react-pdf/renderer": "^3.4.4",
     "react": "^18.3.1",

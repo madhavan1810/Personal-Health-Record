@@ -13,6 +13,8 @@ declare global {
 /** Carries the current clinic_id for automatic multi-tenant row scoping. */
 export const tenantStorage = new AsyncLocalStorage<string>();
 
+export const withTenantBypass = <T>(fn: () => Promise<T>) => tenantStorage.run('BYPASS_TENANT_ISOLATION', fn);
+
 /**
  * Models that are always scoped to a clinic.
  * ADMIN-level queries that need cross-clinic access must bypass
@@ -79,9 +81,17 @@ function buildPrismaClient() {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }: any) {
-          const clinicId = tenantStorage.getStore();
+          if (model && TENANT_MODELS.has(model)) {
+            const clinicId = tenantStorage.getStore();
 
-          if (clinicId && model && TENANT_MODELS.has(model)) {
+            if (clinicId === 'BYPASS_TENANT_ISOLATION') {
+              return query(args);
+            }
+
+            if (!clinicId) {
+              throw new Error(`TenantContextMissingError: Cannot query tenant model ${model} without a clinicId context.`);
+            }
+
             const a = args as Record<string, unknown>;
 
             // Inject clinicId into WHERE clause for read/delete operations

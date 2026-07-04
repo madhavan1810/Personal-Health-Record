@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 import { supabase } from '@/lib/supabase';
@@ -23,6 +23,7 @@ export const attachmentRouter = createTRPCRouter({
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       // Generate a unique path
       const pathId = crypto.randomUUID();
@@ -78,12 +79,7 @@ export const attachmentRouter = createTRPCRouter({
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
 
-      if (role === 'PATIENT' && attachment.patient.userId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN' });
-      }
-      if (role === 'DOCTOR' && attachment.patient.assignedDoctorId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN' });
-      }
+      assertPatientAccess(ctx.session!.user, attachment.patient);
 
       const { data, error } = await supabase.storage.from(BUCKET_NAME).createSignedUrl(attachment.storagePath, 60 * 5); // 5 mins
       if (error || !data) {
@@ -110,8 +106,7 @@ export const attachmentRouter = createTRPCRouter({
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
       
-      if (role === 'PATIENT' && patient.userId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       await auditLog(ctx.db, {
         userId, clinicId,
@@ -127,16 +122,5 @@ export const attachmentRouter = createTRPCRouter({
       });
 
       return { attachments };
-    }),
-
-  summarizeWithAI: clinicScopedProcedure
-    .input(z.object({
-      attachmentId: z.string().uuid(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      throw new TRPCError({
-        code: 'NOT_IMPLEMENTED',
-        message: 'AI summarization has been temporarily disabled pending enterprise DLP integration to ensure strict HIPAA compliance.'
-      });
     }),
 });

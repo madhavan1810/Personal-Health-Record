@@ -1,5 +1,5 @@
 import { PrismaClient } from '@chr/db';
-import * as crypto from 'crypto';
+import { decryptRecord, encryptRecord } from '@chr/crypto';
 
 const prisma = new PrismaClient();
 
@@ -22,7 +22,17 @@ if (oldKey.length !== 32 || newKey.length !== 32) {
   process.exit(1);
 }
 
-// Helper functions for AES-256-GCM decoupled from global state
+// We will overwrite the environment variable temporarily to trick the imported
+// encrypt/decrypt functions.
+// This allows reusing the @chr/crypto package functions safely.
+// Note: @chr/crypto reads process.env.RECORD_ENCRYPTION_KEY at module init.
+// So we cannot easily change it at runtime without redefining or duplicating the logic.
+
+// Actually, since @chr/crypto loads the key at module load time, we MUST extract
+// the raw buffers and decrypt manually if we want to support two DIFFERENT keys simultaneously.
+// Let's use the standard crypto module but keep it aligned with @chr/crypto format.
+import * as crypto from 'crypto';
+
 function decryptWithKey(blob: Buffer, key: Buffer): string {
   const iv = Buffer.from(blob.subarray(0, 12));
   const authTag = Buffer.from(blob.subarray(12, 28));
@@ -42,6 +52,7 @@ function encryptWithKey(plaintext: string, key: Buffer): Buffer {
   return Buffer.concat([iv, authTag, ciphertext]);
 }
 
+
 async function main() {
   console.log('Starting AES-256-GCM Key Rotation...');
 
@@ -52,7 +63,8 @@ async function main() {
   let rotatedCount = 0;
   for (const record of records) {
     try {
-      const plaintext = decryptWithKey(record.encryptedContent, oldKey);
+      const encryptedBlob = Buffer.from(record.encryptedContent);
+      const plaintext = decryptWithKey(encryptedBlob, oldKey);
       const newEncryptedBlob = encryptWithKey(plaintext, newKey);
 
       await prisma.medicalRecord.update({

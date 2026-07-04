@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
-import { encryptRecord, decryptRecord } from '@/lib/crypto';
+import { encryptRecord, decryptRecord } from '@chr/crypto';
 
 const CreateRecordSchema = z.object({
   patientId: z.string().uuid(),
@@ -29,13 +29,7 @@ export const recordsRouter = createTRPCRouter({
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-      
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
-      }
-      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
-      }
+      assertPatientAccess(ctx.session!.user, patient);
 
       const { ciphertext, iv, authTag } = encryptRecord(input.content);
 
@@ -72,8 +66,7 @@ export const recordsRouter = createTRPCRouter({
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'PATIENT' && patient.userId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       const records = await ctx.db.medicalRecord.findMany({
         where: { patientId: input.patientId, clinicId, deletedAt: null },
@@ -105,10 +98,7 @@ export const recordsRouter = createTRPCRouter({
       });
 
       if (!record || record.clinicId !== clinicId || record.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-
-      if (role === 'DOCTOR' && record.patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'NURSE' && record.patient.assignedNurseId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'PATIENT' && record.patient.userId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, record.patient);
 
       let plaintext: string;
       try {
@@ -132,5 +122,65 @@ export const recordsRouter = createTRPCRouter({
         createdAt: record.createdAt,
         doctor: { id: record.doctorId },
       };
+    }),
+
+  enqueuePdfExport: clinicScopedProcedure
+    .input(z.object({ recordId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const { role, id: userId, clinicId } = ctx.session!.user;
+
+      const record = await ctx.db.medicalRecord.findUnique({
+        where: { id: input.recordId },
+        include: { patient: true }
+      });
+
+      if (!record || record.clinicId !== clinicId || record.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
+      if (role !== 'ADMIN' && record.doctorId !== userId) {
+        // Enforce basic read access if user is not author, then verify patient ownership
+        assertPatientAccess(ctx.session!.user, record.patient);
+      }
+
+      // Audit Log
+      await auditLog(ctx.db, {
+        userId,
+        clinicId,
+        action: 'EXPORT',
+        resource: 'MedicalRecord.PDF',
+        resourceId: record.id,
+        ipAddress: ctx.ip,
+        userAgent: ctx.userAgent,
+        requestId: ctx.requestId,
+      });
+
+      const qstashUrl = process.env.UPSTASH_QSTASH_URL || 'https://qstash.upstash.io/v2/publish/';
+      const workerUrl = process.env.WORKER_WEBHOOK_URL || 'http://localhost:3002/api/qstash/webhook';
+      
+      try {
+        if (process.env.UPSTASH_QSTASH_TOKEN) {
+          await fetch(`${qstashUrl}${workerUrl}`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${process.env.UPSTASH_QSTASH_TOKEN}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              recordId: record.id,
+              userId,
+              clinicId
+            })
+          });
+        } else {
+          fetch(workerUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ recordId: record.id, userId, clinicId })
+          }).catch(err => console.error('Local worker failed:', err));
+        }
+      } catch (e) {
+        console.error('Failed to dispatch QStash job', e);
+        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Failed to enqueue export job' });
+      }
+
+      return { success: true };
     }),
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 import { generateMRN } from '@/lib/utils';
@@ -217,13 +217,7 @@ export const patientRouter = createTRPCRouter({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Patient not found.' });
       }
 
-      // RBAC
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
-      }
-      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
-      }
+      assertPatientAccess(ctx.session!.user, patient);
 
       await auditLog(ctx.db, {
         userId,
@@ -311,16 +305,7 @@ export const patientRouter = createTRPCRouter({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Patient not found' });
       }
 
-      // RBAC Validation
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
-      }
-      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
-      }
-      if (role === 'PATIENT' && patient.userId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Access denied' });
-      }
+      assertPatientAccess(ctx.session!.user, patient);
 
       await auditLog(ctx.db, {
         userId, clinicId,
@@ -366,12 +351,7 @@ export const patientRouter = createTRPCRouter({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Patient not found' });
       }
 
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
-      }
-      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not assigned to this patient' });
-      }
+      assertPatientAccess(ctx.session!.user, patient);
 
       const updated = await db.patient.update({
         where: { id: input.patientId },

@@ -17,7 +17,7 @@ beforeAll(() => {
 
 describe('crypto — AES-256-GCM round-trip', () => {
   it('encrypts and decrypts a plaintext string', async () => {
-    const { encryptRecord, decryptRecord } = await import('@/lib/crypto');
+    const { encryptRecord, decryptRecord } = await import('@chr/crypto');
     const original = 'Patient Note: chief complaint is chest pain at rest.';
     const { ciphertext, iv, authTag } = encryptRecord(original);
     const decrypted = decryptRecord(ciphertext, iv, authTag);
@@ -25,7 +25,7 @@ describe('crypto — AES-256-GCM round-trip', () => {
   });
 
   it('produces different ciphertexts for the same plaintext (random IV)', async () => {
-    const { encryptRecord } = await import('@/lib/crypto');
+    const { encryptRecord } = await import('@chr/crypto');
     const plain = 'Same note';
     const { ciphertext: c1, iv: iv1 } = encryptRecord(plain);
     const { ciphertext: c2, iv: iv2 } = encryptRecord(plain);
@@ -34,7 +34,7 @@ describe('crypto — AES-256-GCM round-trip', () => {
   });
 
   it('throws on tampered auth tag (AEAD integrity)', async () => {
-    const { encryptRecord, decryptRecord } = await import('@/lib/crypto');
+    const { encryptRecord, decryptRecord } = await import('@chr/crypto');
     const { ciphertext, iv, authTag } = encryptRecord('Sensitive data');
     const tamperedTag = Buffer.from(authTag);
     tamperedTag[0] ^= 0xff;
@@ -42,7 +42,7 @@ describe('crypto — AES-256-GCM round-trip', () => {
   });
 
   it('secureCompare is constant-time and correct', async () => {
-    const { secureCompare } = await import('@/lib/crypto');
+    const { secureCompare } = await import('@chr/crypto');
     expect(secureCompare('abc', 'abc')).toBe(true);
     expect(secureCompare('abc', 'xyz')).toBe(false);
     expect(secureCompare('abc', 'ab')).toBe(false);

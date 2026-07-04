@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 
@@ -24,7 +24,7 @@ export const prescriptionRouter = createTRPCRouter({
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-      if (patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       // Allergy cross-check
       const allergyHits = patient.allergies.filter((a: string) => input.medicationName.toLowerCase().includes(a.toLowerCase()));
@@ -104,8 +104,7 @@ export const prescriptionRouter = createTRPCRouter({
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'PATIENT' && patient.userId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       await auditLog(ctx.db, {
         userId, clinicId,

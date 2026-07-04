@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure, adminProcedure, assertPatientAccess } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 
@@ -30,19 +30,26 @@ export const vitalsRouter = createTRPCRouter({
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Patient not found.' });
       }
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
-      }
-      if (role === 'NURSE' && patient.assignedNurseId !== userId) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you.' });
-      }
+      assertPatientAccess(ctx.session!.user, patient);
 
       // Critical vital threshold detection
+      const thresholds = await ctx.db.vitalThreshold.findMany({ where: { clinicId } });
       const criticalFlags: string[] = [];
-      if (input.spo2 && input.spo2 < 90) criticalFlags.push(`SpO2 critically low: ${input.spo2}%`);
-      if (input.heartRate && input.heartRate > 150) criticalFlags.push(`HR critically high: ${input.heartRate} bpm`);
-      if (input.bpSystolic && input.bpSystolic > 180) criticalFlags.push(`BP critically high: ${input.bpSystolic}/${input.bpDiastolic}`);
-      if (input.temperatureF && input.temperatureF > 104) criticalFlags.push(`Temp critically high: ${input.temperatureF}°F`);
+
+      const checkThreshold = (name: string, val: number | undefined | null, defaultMin: number | null, defaultMax: number | null, label: string) => {
+        if (val === undefined || val === null) return;
+        const t = thresholds.find(t => t.vitalName === name);
+        const min = t?.minVal ?? defaultMin;
+        const max = t?.maxVal ?? defaultMax;
+
+        if (min !== null && val < min) criticalFlags.push(`${label} critically low: ${val}`);
+        if (max !== null && val > max) criticalFlags.push(`${label} critically high: ${val}`);
+      };
+
+      checkThreshold('spo2', input.spo2, 90, null, 'SpO2');
+      checkThreshold('heartRate', input.heartRate, null, 150, 'HR');
+      checkThreshold('bpSystolic', input.bpSystolic, null, 180, 'BP Systolic');
+      checkThreshold('temperatureF', input.temperatureF, null, 104, 'Temp');
 
       const vitals = await ctx.db.vitals.create({
         data: { ...input, recordedById: userId, clinicId },
@@ -85,9 +92,7 @@ export const vitalsRouter = createTRPCRouter({
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'NURSE' && patient.assignedNurseId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
-      if (role === 'PATIENT' && patient.userId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       const vitals = await ctx.db.vitals.findMany({
         where: { patientId: input.patientId },
@@ -104,5 +109,33 @@ export const vitalsRouter = createTRPCRouter({
       });
 
       return vitals;
+    }),
+
+  listThresholds: clinicScopedProcedure.query(async ({ ctx }) => {
+    return ctx.db.vitalThreshold.findMany({ where: { clinicId: ctx.session!.user.clinicId } });
+  }),
+
+  setThreshold: adminProcedure
+    .input(z.object({
+      vitalName: z.string().min(1),
+      minVal: z.number().nullable(),
+      maxVal: z.number().nullable(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const clinicId = ctx.session!.user.clinicId;
+      const threshold = await ctx.db.vitalThreshold.upsert({
+        where: { clinicId_vitalName: { clinicId, vitalName: input.vitalName } },
+        update: { minVal: input.minVal, maxVal: input.maxVal },
+        create: { clinicId, vitalName: input.vitalName, minVal: input.minVal, maxVal: input.maxVal },
+      });
+      await auditLog(ctx.db, {
+        userId: ctx.session!.user.id,
+        clinicId,
+        action: 'UPDATE',
+        resource: 'VitalThreshold',
+        resourceId: threshold.id,
+        ipAddress: ctx.ip, userAgent: ctx.userAgent, requestId: ctx.requestId,
+      });
+      return threshold;
     }),
 });

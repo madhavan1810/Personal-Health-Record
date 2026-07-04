@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 import { sendEmail } from '@/lib/email';
@@ -16,7 +16,7 @@ export const labRouter = createTRPCRouter({
 
       const patient = await ctx.db.patient.findUnique({ where: { id: input.patientId } });
       if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new TRPCError({ code: 'NOT_FOUND' });
-      if (role === 'DOCTOR' && patient.assignedDoctorId !== userId) throw new TRPCError({ code: 'FORBIDDEN' });
+      assertPatientAccess(ctx.session!.user, patient);
 
       const order = await ctx.db.labResult.create({
         data: {

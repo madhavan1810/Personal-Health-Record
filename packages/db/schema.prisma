@@ -65,6 +65,7 @@ model Clinic {
   labResults      LabResult[]
   notifications   Notification[]
   attachments     Attachment[]
+  vitalThresholds VitalThreshold[]
   StaffAssignment StaffAssignment[]
 
   @@map("clinics")
@@ -451,20 +452,7 @@ model StaffAssignment {
   @@map("staff_assignments")
 }
 
-// ── Password Reset ─────────────────────────────────────────────────
 
-model PasswordResetToken {
-  id        String   @id @default(uuid()) @db.Uuid
-  token     String   @unique // Hashed token
-  email     String
-  expiresAt DateTime @db.Timestamptz
-  usedAt    DateTime? @db.Timestamptz
-  createdAt DateTime @default(now()) @db.Timestamptz
-
-  @@index([email])
-  @@index([token])
-  @@map("password_reset_tokens")
-}
 
 // ── Attachments ────────────────────────────────────────────────────
 
@@ -492,4 +480,23 @@ model Attachment {
   @@index([patientId, createdAt(sort: Desc)])
   @@index([clinicId])
   @@map("attachments")
+}
+
+// ── Vital Thresholds ───────────────────────────────────────────────
+
+model VitalThreshold {
+  id        String   @id @default(uuid()) @db.Uuid
+  clinicId  String   @db.Uuid
+  clinic    Clinic   @relation(fields: [clinicId], references: [id])
+  
+  vitalName String   // e.g. "spo2", "heartRate", "bpSystolic", "temperatureF"
+  minVal    Float?
+  maxVal    Float?
+  
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([clinicId, vitalName])
+  @@index([clinicId])
+  @@map("vital_thresholds")
 }

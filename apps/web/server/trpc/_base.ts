@@ -136,6 +136,25 @@ export function requireRoles(allowed: Role[]) {
   });
 }
 
+/**
+ * Ensures the user has authorization to access the given patient.
+ * Requires the patient object to contain userId, assignedDoctorId, and assignedNurseId.
+ */
+export function assertPatientAccess(
+  user: { role: string; id: string },
+  patient: { userId?: string | null; assignedDoctorId?: string | null; assignedNurseId?: string | null }
+) {
+  if (user.role === 'PATIENT' && patient.userId !== user.id) {
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized to access this patient' });
+  }
+  if (user.role === 'DOCTOR' && patient.assignedDoctorId !== user.id) {
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you' });
+  }
+  if (user.role === 'NURSE' && patient.assignedNurseId !== user.id) {
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Patient not assigned to you' });
+  }
+}
+
 // ── Exported procedure builders ──────────────────────────────────
 
 export const createTRPCRouter = t.router;

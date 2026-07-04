@@ -102,9 +102,6 @@ function LoginContent() {
             <div className="form-field">
               <div className="flex justify-between items-center mb-1">
                 <label className="label mb-0" htmlFor="password">Password</label>
-                <Link href="/forgot-password" className="text-xs text-accent hover:underline font-medium">
-                  Forgot Password?
-                </Link>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />

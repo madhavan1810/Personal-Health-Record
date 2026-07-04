@@ -2,37 +2,123 @@ import express from 'express';
 import { prisma } from '@chr/db';
 import { renderToStream } from '@react-pdf/renderer';
 import React from 'react';
-import { RecordPDF } from 'web/components/records/RecordPDF'; // This import will fail if we don't configure module resolution or share the component.
-// Wait, sharing React components across Next.js app and Node worker is complex. We'd need to extract RecordPDF into a shared package like `packages/ui`.
-// Let's create a simplified worker script for now.
+import { RecordPDF } from '@chr/pdf';
+import { decryptRecord } from '@chr/crypto';
+import { Receiver } from '@upstash/qstash';
+import { createClient } from '@supabase/supabase-js';
+
+const receiver = new Receiver({
+  currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY || '',
+  nextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY || '',
+});
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+);
 
 const app = express();
-app.use(express.json());
 
-app.post('/api/qstash/webhook', async (req, res) => {
+app.post('/api/qstash/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   try {
-    const { recordId, userId, clinicId } = req.body;
+    const signature = req.headers['upstash-signature'];
+    if (!signature || typeof signature !== 'string') {
+      return res.status(401).json({ error: 'Missing upstash-signature header' });
+    }
+
+    const isValid = await receiver.verify({
+      signature,
+      body: req.body.toString('utf8'),
+    });
+
+    if (!isValid) {
+      return res.status(401).json({ error: 'Invalid QStash signature' });
+    }
+
+    const payload = JSON.parse(req.body.toString('utf8'));
+    const { recordId, userId, clinicId } = payload;
+    
     console.log(`[Worker] Received PDF export job for record ${recordId} from user ${userId}`);
 
-    // In a real implementation, we would:
-    // 1. Fetch record from DB
-    // 2. Decrypt it
-    // 3. Render PDF using @react-pdf/renderer
-    // 4. Upload to Supabase Storage
-    // 5. Create a Notification for the user
-
-    // Simulate heavy PDF generation
-    await new Promise(resolve => setTimeout(resolve, 5000));
+    // We explicitly bypass the tenant scoped operations here since the worker
+    // is running outside of the NextAuth session context. We use the clinicId
+    // passed in the payload to manually scope our queries.
     
-    // Create notification
+    const record = await prisma.medicalRecord.findFirst({
+      where: { id: recordId, clinicId },
+      include: { 
+        patient: true,
+        doctor: { select: { email: true } }
+      }
+    });
+
+    if (!record) {
+      throw new Error(`Record ${recordId} not found or access denied`);
+    }
+
+    const encryptedBlob = Buffer.from(record.encryptedContent);
+    const iv = Buffer.from(record.iv);
+    const authTag = Buffer.from(record.authTag);
+    const plaintext = decryptRecord(encryptedBlob, iv, authTag);
+
+    // Try to parse plaintext as JSON if it's structured, else use as string
+    let contentObj;
+    try {
+      contentObj = JSON.parse(plaintext);
+    } catch {
+      contentObj = plaintext;
+    }
+
+    const pdfStream = await renderToStream(
+      React.createElement(RecordPDF, { record, patient: record.patient, contentObj })
+    );
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of pdfStream) {
+      chunks.push(Buffer.from(chunk));
+    }
+    const pdfBuffer = Buffer.concat(chunks);
+
+    const pathId = crypto.randomUUID();
+    const storagePath = `${clinicId}/${record.patient.id}/${pathId}.pdf`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('attachments')
+      .upload(storagePath, pdfBuffer, {
+        contentType: 'application/pdf',
+      });
+
+    if (uploadError) {
+      throw uploadError;
+    }
+
+    const { data: urlData, error: urlError } = await supabase.storage
+      .from('attachments')
+      .createSignedUrl(storagePath, 60 * 60 * 24 * 7); // 7 days
+
+    if (urlError || !urlData) {
+      throw new Error('Failed to generate signed URL');
+    }
+
     await prisma.notification.create({
       data: {
         userId,
         clinicId,
         title: 'PDF Export Complete',
-        message: `Your PDF export for record ${recordId} is ready to download.`,
+        message: `Your PDF export for record ${record.recordType} is ready.`,
         type: 'SYSTEM',
-        link: `/storage/fake-url.pdf` // Mock
+        link: urlData.signedUrl
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId,
+        clinicId,
+        action: 'EXPORT_RECORD_PDF',
+        resource: 'MedicalRecord',
+        resourceId: record.id,
+        metadata: { storagePath }
       }
     });
 
