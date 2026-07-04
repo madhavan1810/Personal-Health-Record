@@ -1,5 +1,6 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import type { DocumentProps } from '@react-pdf/renderer';
 
 const styles = StyleSheet.create({
   page: { padding: 40, fontFamily: 'Helvetica' },
@@ -12,7 +13,7 @@ const styles = StyleSheet.create({
   footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', fontSize: 10, color: '#9898B8', borderTopWidth: 1, borderTopColor: '#EEF0F5', paddingTop: 10 }
 });
 
-export const RecordPDF = ({ record, patient, contentObj }: { record: any, patient: any, contentObj: any }) => (
+export const RecordPDF = ({ record, patient, contentObj }: { record: any, patient: any, contentObj: any }): React.ReactElement<DocumentProps> => (
   <Document>
     <Page size="A4" style={styles.page}>
       <View style={styles.header}>

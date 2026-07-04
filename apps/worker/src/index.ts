@@ -1,11 +1,17 @@
 import express from 'express';
-import { prisma } from '@chr/db';
+import { PrismaClient } from '@chr/db';
 import { renderToStream } from '@react-pdf/renderer';
 import React from 'react';
 import { RecordPDF } from '@chr/pdf';
 import { decryptRecord } from '@chr/crypto';
 import { Receiver } from '@upstash/qstash';
 import { createClient } from '@supabase/supabase-js';
+
+// Deliberately a raw, unwrapped PrismaClient (not the tenant-isolation-wrapped
+// client from apps/web/lib/prisma.ts). This worker runs outside any NextAuth
+// session/tRPC context, so there is no AsyncLocalStorage clinicId to key off of.
+// All queries below manually scope by the clinicId passed in the QStash payload.
+const prisma = new PrismaClient();
 
 const receiver = new Receiver({
   currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY || '',
@@ -69,9 +75,12 @@ app.post('/api/qstash/webhook', express.raw({ type: 'application/json' }), async
       contentObj = plaintext;
     }
 
-    const pdfStream = await renderToStream(
-      React.createElement(RecordPDF, { record, patient: record.patient, contentObj })
-    );
+    // renderToStream expects a ReactElement<DocumentProps>; RecordPDF is annotated
+    // to return exactly that, but createElement's generic inference doesn't
+    // narrow to it automatically. Cast at the call site rather than loosening
+    // RecordPDF's own typing.
+    const pdfElement = React.createElement(RecordPDF, { record, patient: record.patient, contentObj }) as React.ReactElement<import('@react-pdf/renderer').DocumentProps>;
+    const pdfStream = await renderToStream(pdfElement);
 
     const chunks: Buffer[] = [];
     for await (const chunk of pdfStream) {

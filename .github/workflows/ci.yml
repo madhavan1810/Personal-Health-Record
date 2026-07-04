@@ -44,6 +44,9 @@ jobs:
     - name: Typecheck Next.js
       run: npm run typecheck -w apps/web
 
+    - name: Typecheck Worker
+      run: npm run typecheck -w apps/worker
+
     - name: Build Next.js
       # We skip the lint step here because next build runs linting automatically
       run: npm run build -w apps/web
