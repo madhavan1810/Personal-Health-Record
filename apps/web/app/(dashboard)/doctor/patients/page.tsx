@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { formatDate, calculateAge } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,8 +14,9 @@ export const metadata = { title: 'My Patients' };
 export default async function DoctorPatientsPage() {
   const session = await auth();
   if (!session?.user || session.user.role !== 'DOCTOR') redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const patients = await prisma.patient.findMany({
+  const patients = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.findMany({
     where: { clinicId: session.user.clinicId!, assignedDoctorId: session.user.id, deletedAt: null },
     orderBy: { createdAt: 'desc' },
     take: 100,
@@ -23,7 +25,7 @@ export default async function DoctorPatientsPage() {
         select: { spo2: true, heartRate: true, bpSystolic: true, bpDiastolic: true, recordedAt: true } },
       _count: { select: { appointments: { where: { status: { in: ['PENDING', 'CONFIRMED'] } } } } },
     },
-  });
+  }); });
 
   return (
     <>

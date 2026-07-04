@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,18 +14,19 @@ export const metadata = { title: 'My Appointments' };
 export default async function PatientAppointmentsPage() {
   const session = await auth();
   if (!session?.user || session.user.role !== 'PATIENT') redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const patient = await prisma.patient.findFirst({
+  const patient = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.findFirst({
     where: { userId: session.user.id, clinicId: session.user.clinicId! },
-  });
+  }); });
   if (!patient) redirect('/unauthorized');
 
-  const appointments = await prisma.appointment.findMany({
+  const appointments = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.appointment.findMany({
     where: { patientId: patient.id },
     orderBy: { scheduledStart: 'desc' },
     take: 50,
     include: { doctor: { select: { email: true } } },
-  });
+  }); });
 
   return (
     <>

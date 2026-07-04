@@ -7,10 +7,8 @@ import { AttachmentsList } from '@/components/patient/AttachmentsList';
 
 export default function PatientRecords() {
   const { data: session } = useSession();
-  const patientId = 'me'; // TRPC endpoints will resolve to the current patient
 
-  // We need to fetch the patient's internal ID first
-  const { data: profile } = trpc.patients.getById.useQuery({ id: session?.user?.id || '' }, { enabled: !!session?.user?.id });
+  const { data: profile } = trpc.patients.getMyProfile.useQuery(undefined, { enabled: !!session?.user?.id });
 
   const { data: prescriptions } = trpc.prescriptions.listByPatient.useQuery({ patientId: profile?.id || '' }, { enabled: !!profile?.id });
   const { data: labsData } = trpc.labs.listOrders.useQuery({ patientId: profile?.id || undefined }, { enabled: !!profile?.id });

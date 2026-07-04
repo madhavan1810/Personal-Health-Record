@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { StatCard } from '@/components/ui/StatCard';
 import { Users, Calendar, UserCog, FlaskConical, Activity, ClipboardList, PlusCircle } from 'lucide-react';
@@ -12,20 +13,21 @@ export const metadata = { title: 'Admin Dashboard' };
 export default async function AdminDashboard() {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
   const clinicId = session.user.clinicId!;
 
   const [patients, appointments, users, pendingLabs, recentAuditLogs] = await Promise.all([
-    prisma.patient.count({ where: { clinicId, deletedAt: null } }),
-    prisma.appointment.count({ where: { clinicId, status: { in: ['PENDING', 'CONFIRMED'] } } }),
-    prisma.user.count({ where: { clinicId, deletedAt: null } }),
-    prisma.labResult.count({ where: { clinicId, status: 'PENDING' } }),
-    prisma.auditLog.findMany({
+    tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.count({ where: { clinicId, deletedAt: null } }); }),
+    tenantStorage.run(session.user.clinicId!, async () => { return prisma.appointment.count({ where: { clinicId, status: { in: ['PENDING', 'CONFIRMED'] } } }); }),
+    tenantStorage.run(session.user.clinicId!, async () => { return prisma.user.count({ where: { clinicId, deletedAt: null } }); }),
+    tenantStorage.run(session.user.clinicId!, async () => { return prisma.labResult.count({ where: { clinicId, status: 'PENDING' } }); }),
+    tenantStorage.run(session.user.clinicId!, async () => { return prisma.auditLog.findMany({
       where: { clinicId },
       orderBy: { timestamp: 'desc' },
       take: 8,
       include: { user: { select: { email: true, role: true } } },
-    }),
+    }); }),
   ]);
 
   return (

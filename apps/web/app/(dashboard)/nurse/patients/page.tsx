@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatDate, calculateAge } from '@/lib/utils';
@@ -12,15 +13,16 @@ export const metadata = { title: 'Patients — Nurse' };
 export default async function NursePatientsPage() {
   const session = await auth();
   if (!session?.user || session.user.role !== 'NURSE') redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const patients = await prisma.patient.findMany({
+  const patients = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.findMany({
     where: { clinicId: session.user.clinicId!, assignedNurseId: session.user.id, deletedAt: null },
     orderBy: { firstName: 'asc' },
     take: 100,
     include: {
       vitals: { orderBy: { recordedAt: 'desc' }, take: 1, select: { recordedAt: true, heartRate: true, spo2: true } },
     },
-  });
+  }); });
 
   return (
     <>

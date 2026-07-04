@@ -99,7 +99,7 @@ export default function DoctorAppointments() {
                   </a>
                   
                   <Link 
-                    href={`/doctor/patients/${apt.patient.mrn}`}
+                    href={`/doctor/patients/${apt.patient.id}`}
                     className="px-6 py-3 text-white font-semibold text-sm rounded-xl transition-all hover:-translate-y-0.5 active:scale-95"
                     style={{ background: '#FF6B35', boxShadow: '4px 4px 8px #C8CAD4, -4px -4px 8px #FFFFFF' }}
                   >

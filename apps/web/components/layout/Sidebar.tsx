@@ -5,11 +5,12 @@ import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import {
   Users, Calendar, FileText, Activity, FlaskConical,
-  Pill, LayoutDashboard, ShieldCheck, LogOut, Bell,
+  Pill, LayoutDashboard, ShieldCheck, LogOut,
   ClipboardList, UserCog, ChevronRight,
 } from 'lucide-react';
 import { cn, getRoleLabel } from '@/lib/utils';
 import type { Role } from '@chr/db';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 
 interface NavItem { label: string; href: string; icon: React.ElementType }
 
@@ -46,10 +47,9 @@ const NAV_BY_ROLE: Record<string, NavItem[]> = {
 interface SidebarProps {
   role: Role;
   email: string;
-  notificationCount?: number;
 }
 
-export function Sidebar({ role, email, notificationCount = 0 }: SidebarProps) {
+export function Sidebar({ role, email }: SidebarProps) {
   const pathname = usePathname();
   const navItems = NAV_BY_ROLE[role] ?? [];
 
@@ -104,15 +104,9 @@ export function Sidebar({ role, email, notificationCount = 0 }: SidebarProps) {
 
       {/* Bottom actions */}
       <div className="p-3 space-y-1">
-        <Link href={`/${role.toLowerCase()}/notifications`} className="nav-link relative">
-          <Bell className="w-4 h-4 text-muted" />
-          <span className="flex-1">Notifications</span>
-          {notificationCount > 0 && (
-            <span className="min-w-5 h-5 rounded-full bg-accent text-white text-2xs font-bold flex items-center justify-center px-1">
-              {notificationCount > 99 ? '99+' : notificationCount}
-            </span>
-          )}
-        </Link>
+        <div className="px-3">
+          <NotificationBell />
+        </div>
 
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}

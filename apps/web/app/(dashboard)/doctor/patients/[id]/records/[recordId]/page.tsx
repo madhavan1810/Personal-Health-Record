@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import Link from 'next/link';
 import { RecordDetailClient } from './RecordDetailClient';
@@ -15,11 +16,12 @@ export default async function RecordDetailPage({ params }: { params: Promise<{ i
   const session = await auth();
   
   if (!session?.user || !['DOCTOR', 'NURSE', 'ADMIN'].includes(session.user.role)) redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const patient = await prisma.patient.findUnique({
+  const patient = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.findUnique({
     where: { id: patientId, clinicId: session.user.clinicId! },
     select: { firstName: true, lastName: true, mrn: true }
-  });
+  }); });
 
   if (!patient) notFound();
 

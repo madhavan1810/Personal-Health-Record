@@ -1,16 +1,21 @@
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { formatDate, formatDateTime, calculateAge } from '@/lib/utils';
 import Link from 'next/link';
 import { FileText, Activity, Pill, FlaskConical, Calendar, User } from 'lucide-react';
 import PatientCommonHealthHeader from '@/components/patient/PatientCommonHealthHeader';
+import { AIAnalysisPanel } from '@/components/patient/AIAnalysisPanel';
+import { AddRecordSection } from '@/components/records/AddRecordSection';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const patient = await prisma.patient.findUnique({ where: { id }, select: { firstName: true, lastName: true } });
+  const session = await auth();
+  if (!session?.user?.clinicId) return { title: 'Patient Chart' };
+  const patient = await tenantStorage.run(session.user.clinicId, async () => { return await prisma.patient.findUnique({ where: { id, clinicId: session.user.clinicId! }, select: { firstName: true, lastName: true } }); });
   return { title: patient ? `${patient.firstName} ${patient.lastName} — Chart` : 'Patient Chart' };
 }
 
@@ -18,8 +23,9 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const session = await auth();
   if (!session?.user || !['DOCTOR', 'NURSE', 'ADMIN'].includes(session.user.role)) redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const patient = await prisma.patient.findUnique({
+  const patient = await tenantStorage.run(session.user.clinicId!, async () => { return await prisma.patient.findUnique({
     where: { id, clinicId: session.user.clinicId! },
     include: {
       assignedDoctor: { select: { email: true } },
@@ -39,7 +45,7 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
         orderBy: { scheduledStart: 'asc' }, take: 5,
       },
     },
-  });
+  }); });
 
   if (!patient || patient.deletedAt) notFound();
 
@@ -132,6 +138,10 @@ export default async function PatientChartPage({ params }: { params: Promise<{ i
             </tbody>
           </table>
         </div>
+
+        <AddRecordSection patientId={patient.id} role={session.user.role} />
+
+        <AIAnalysisPanel patientId={patient.id} role={session.user.role} />
 
         {/* Prescriptions & Labs in columns */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

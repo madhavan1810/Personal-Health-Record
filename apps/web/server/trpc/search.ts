@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { createTRPCRouter, protectedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure } from './_base';
 
 export const searchRouter = createTRPCRouter({
   /**
    * Federated search implementation using PostgreSQL Full Text Search
    * (Replacing Meilisearch as per architectural constraints)
    */
-  globalSearch: protectedProcedure
+  globalSearch: clinicScopedProcedure
     .input(z.object({
       query: z.string().min(1),
       limit: z.number().min(1).max(50).default(10),

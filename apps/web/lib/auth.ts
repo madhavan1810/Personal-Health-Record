@@ -58,11 +58,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }));
 
         if (!user) {
-          await auditLog(prisma, {
+          await withTenantBypass(() => auditLog(prisma, {
             action: 'LOGIN_FAIL',
             resource: 'Auth',
             metadata: { email, reason: 'user_not_found' },
-          });
+          }));
           return null;
         }
 
@@ -93,13 +93,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             log.error({ err, email }, 'Rate-limit increment failed — skipping');
           }
 
-          await auditLog(prisma, {
+          await withTenantBypass(() => auditLog(prisma, {
             userId: user.id,
             clinicId: user.clinicId,
             action: 'LOGIN_FAIL',
             resource: 'Auth',
             metadata: { email, reason: 'invalid_password', attempt: failedLogins },
-          });
+          }));
 
           if (lockedUntil) throw new AccountLockedError();
           return null;
@@ -125,13 +125,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           log.error({ err, email }, 'Rate-limit reset or role set failed — skipping');
         }
 
-        await auditLog(prisma, {
+        await withTenantBypass(() => auditLog(prisma, {
           userId: user.id,
           clinicId: user.clinicId,
           action: 'LOGIN',
           resource: 'Auth',
           metadata: { email },
-        });
+        }));
 
         return {
           id: user.id,

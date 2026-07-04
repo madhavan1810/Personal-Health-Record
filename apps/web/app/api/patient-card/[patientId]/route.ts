@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { auditLog } from '@/lib/audit';
 import QRCode from 'qrcode';
 import { formatDateTime } from '@/lib/utils';
@@ -19,15 +20,18 @@ export async function GET(
     if (!['DOCTOR', 'ADMIN', 'NURSE', 'RECEPTIONIST'].includes(role)) {
       return new NextResponse('Forbidden', { status: 403 });
     }
+    if (!clinicId) {
+      return new NextResponse('Forbidden', { status: 403 });
+    }
 
     const { patientId } = await params;
 
-    const patient = await prisma.patient.findUnique({
+    const patient = await tenantStorage.run(clinicId, async () => { return prisma.patient.findUnique({
       where: { id: patientId },
       include: {
         clinic: true,
       },
-    });
+    }); });
 
     if (!patient || patient.clinicId !== clinicId || patient.deletedAt) {
       return new NextResponse('Not Found', { status: 404 });

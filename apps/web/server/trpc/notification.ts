@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { createTRPCRouter, protectedProcedure } from './_base';
+import { createTRPCRouter, clinicScopedProcedure } from './_base';
 import { TRPCError } from '@trpc/server';
 
 export const notificationRouter = createTRPCRouter({
   
   // List unread notifications
-  list: protectedProcedure
+  list: clinicScopedProcedure
     .input(z.object({
       limit: z.number().min(1).max(100).default(50),
       unreadOnly: z.boolean().default(false),
@@ -24,7 +24,7 @@ export const notificationRouter = createTRPCRouter({
     }),
 
   // Mark all as read
-  markAllAsRead: protectedProcedure
+  markAllAsRead: clinicScopedProcedure
     .mutation(async ({ ctx }) => {
       return ctx.db.notification.updateMany({
         where: { userId: ctx.session!.user.id, isRead: false },
@@ -33,7 +33,7 @@ export const notificationRouter = createTRPCRouter({
     }),
 
   // Mark single as read
-  markAsRead: protectedProcedure
+  markAsRead: clinicScopedProcedure
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const notification = await ctx.db.notification.findUnique({

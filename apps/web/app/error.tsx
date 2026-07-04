@@ -24,7 +24,7 @@ export default function ErrorBoundary({
       <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
       <h2 className="text-2xl font-semibold text-gray-900 mb-2">Something went wrong!</h2>
       <p className="text-gray-600 mb-6 max-w-md">
-        An unexpected error has occurred. Our engineering team has been notified via Sentry.
+        An unexpected error has occurred. Please try again, or contact support if the problem persists.
       </p>
       <button
         onClick={() => reset()}

@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { formatDateTime } from '@/lib/utils';
 import Link from 'next/link';
@@ -16,14 +17,15 @@ export default async function LabOrderDetailPage({ params }: { params: Promise<{
   const session = await auth();
   
   if (!session?.user || !['LAB_TECH', 'ADMIN', 'DOCTOR'].includes(session.user.role)) redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const order = await prisma.labResult.findUnique({
+  const order = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.labResult.findUnique({
     where: { id, clinicId: session.user.clinicId! },
     include: {
       patient: { select: { firstName: true, lastName: true, mrn: true, gender: true, dob: true } },
       orderedBy: { select: { email: true } },
     }
-  });
+  }); });
 
   if (!order) notFound();
 

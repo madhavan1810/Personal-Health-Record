@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { formatDateTime } from '@/lib/utils';
 import { Shield } from 'lucide-react';
@@ -10,13 +11,14 @@ export const metadata = { title: 'Audit Logs' };
 export default async function AuditLogsPage() {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const logs = await prisma.auditLog.findMany({
+  const logs = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.auditLog.findMany({
     where: { clinicId: session.user.clinicId! },
     orderBy: { timestamp: 'desc' },
     take: 200,
     include: { user: { select: { email: true, role: true } } },
-  });
+  }); });
 
   return (
     <>

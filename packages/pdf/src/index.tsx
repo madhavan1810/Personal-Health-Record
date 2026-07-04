@@ -20,7 +20,7 @@ export const RecordPDF = ({ record, patient, contentObj }: { record: any, patien
         <Text style={styles.title}>Medical Record</Text>
         <Text style={styles.subtitle}>Patient: {patient.firstName} {patient.lastName} (MRN: {patient.mrn})</Text>
         <Text style={styles.subtitle}>Date: {new Date(record.createdAt).toLocaleDateString()} | Type: {record.recordType}</Text>
-        <Text style={styles.subtitle}>Author: {record.author.email}</Text>
+        <Text style={styles.subtitle}>Author: {record.doctor?.email ?? 'Unknown'}</Text>
       </View>
 
       {record.recordType === 'SOAP_NOTE' && contentObj ? (

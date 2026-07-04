@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,8 +14,9 @@ export const metadata = { title: 'Lab Orders' };
 export default async function LabOrdersPage() {
   const session = await auth();
   if (!session?.user || !['LAB_TECH', 'ADMIN', 'DOCTOR'].includes(session.user.role)) redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const orders = await prisma.labResult.findMany({
+  const orders = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.labResult.findMany({
     where: { clinicId: session.user.clinicId!, status: 'PENDING' },
     orderBy: { createdAt: 'asc' },
     take: 100,
@@ -22,7 +24,7 @@ export default async function LabOrdersPage() {
       patient: { select: { firstName: true, lastName: true, mrn: true } },
       orderedBy: { select: { email: true } },
     },
-  });
+  }); });
 
   return (
     <>

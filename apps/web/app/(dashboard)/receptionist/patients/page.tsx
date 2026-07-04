@@ -1,12 +1,14 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { formatDate, calculateAge } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Users, Search, ScanLine } from 'lucide-react';
 import Link from 'next/link';
 import { RegisterPatientAction } from '@/components/patients/RegisterPatientAction';
+import { PrintCardLink } from '@/components/patients/PrintCardLink';
 
 export const metadata = { title: 'Patients — Receptionist' };
 
@@ -18,6 +20,7 @@ export default async function ReceptionistPatientsPage({
   const session = await auth();
   const { search } = await searchParams;
   if (!session?.user || !['RECEPTIONIST', 'ADMIN'].includes(session.user.role)) redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
   let searchUUID: string | undefined;
   if (search) {
@@ -28,7 +31,7 @@ export default async function ReceptionistPatientsPage({
     }
   }
 
-  const patients = await prisma.patient.findMany({
+  const patients = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.findMany({
     where: { 
       clinicId: session.user.clinicId!, 
       deletedAt: null,
@@ -49,7 +52,7 @@ export default async function ReceptionistPatientsPage({
       dob: true, gender: true, phone: true, createdAt: true,
       _count: { select: { appointments: { where: { status: 'PENDING' } } } },
     },
-  });
+  }); });
 
   return (
     <>
@@ -97,14 +100,7 @@ export default async function ReceptionistPatientsPage({
                       <td>{p._count.appointments > 0 ? <span className="badge badge-blue"><span className="badge-dot" />{p._count.appointments}</span> : <span className="text-muted text-xs">None</span>}</td>
                       <td className="text-xs text-muted">{formatDate(p.createdAt)}</td>
                       <td>
-                        <a
-                          href={`/api/patient-card/${p.id}`}
-                          target="_blank"
-                          className="px-3 py-1.5 text-accent bg-surface-hover rounded-md text-xs font-bold hover:bg-border transition-colors"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          Print ID Card
-                        </a>
+                        <PrintCardLink patientId={p.id} />
                       </td>
                     </tr>
                   ))}

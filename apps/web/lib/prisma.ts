@@ -13,7 +13,11 @@ declare global {
 /** Carries the current clinic_id for automatic multi-tenant row scoping. */
 export const tenantStorage = new AsyncLocalStorage<string>();
 
-export const withTenantBypass = <T>(fn: () => Promise<T>) => tenantStorage.run('BYPASS_TENANT_ISOLATION', fn);
+export const withTenantBypass = async <T>(fn: () => Promise<T>) => {
+  return tenantStorage.run('BYPASS_TENANT_ISOLATION', async () => {
+    return await fn();
+  });
+};
 
 /**
  * Models that are always scoped to a clinic.

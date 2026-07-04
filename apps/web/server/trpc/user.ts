@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTRPCRouter, adminProcedure, protectedProcedure } from './_base';
+import { createTRPCRouter, adminProcedure, clinicScopedProcedure } from './_base';
 import { TRPCError } from '@trpc/server';
 import { Role } from '@chr/db';
 import bcrypt from 'bcryptjs';
@@ -59,7 +59,7 @@ export const userRouter = createTRPCRouter({
     }),
 
   /** Get the current user's own profile */
-  me: protectedProcedure.query(async ({ ctx }) => {
+  me: clinicScopedProcedure.query(async ({ ctx }) => {
     const user = await ctx.db.user.findUnique({
       where: { id: ctx.session!.user.id },
       select: {
@@ -77,7 +77,7 @@ export const userRouter = createTRPCRouter({
   }),
 
   /** Change own password */
-  changePassword: protectedProcedure
+  changePassword: clinicScopedProcedure
     .input(
       z.object({
         currentPassword: z.string().min(1),
@@ -117,7 +117,7 @@ export const userRouter = createTRPCRouter({
     }),
 
   /** List all active doctors in the current user's clinic */
-  listDoctors: protectedProcedure.query(async ({ ctx }) => {
+  listDoctors: clinicScopedProcedure.query(async ({ ctx }) => {
     if (!ctx.session?.user.clinicId) {
       throw new TRPCError({ code: 'FORBIDDEN', message: 'No clinic assigned.' });
     }
@@ -142,7 +142,7 @@ export const userRouter = createTRPCRouter({
   }),
 
   /** List all active nurses in the current user's clinic */
-  listNurses: protectedProcedure.query(async ({ ctx }) => {
+  listNurses: clinicScopedProcedure.query(async ({ ctx }) => {
     if (!ctx.session?.user.clinicId) {
       throw new TRPCError({ code: 'FORBIDDEN', message: 'No clinic assigned.' });
     }

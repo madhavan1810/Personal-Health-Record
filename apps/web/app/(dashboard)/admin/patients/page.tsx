@@ -1,25 +1,28 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { tenantStorage } from '@/lib/prisma';
 import { TopBar } from '@/components/layout/TopBar';
 import { formatDate, calculateAge } from '@/lib/utils';
 import Link from 'next/link';
 import { UserPlus } from 'lucide-react';
 
 import { RegisterPatientAction } from '@/components/patients/RegisterPatientAction';
+import { PrintCardLink } from '@/components/patients/PrintCardLink';
 
 export const metadata = { title: 'Patients — Admin' };
 
 export default async function AdminPatientsPage() {
   const session = await auth();
   if (!session?.user || session.user.role !== 'ADMIN') redirect('/unauthorized');
+  if (!session.user.clinicId) redirect('/unauthorized');
 
-  const patients = await prisma.patient.findMany({
+  const patients = await tenantStorage.run(session.user.clinicId!, async () => { return prisma.patient.findMany({
     where: { clinicId: session.user.clinicId!, deletedAt: null },
     orderBy: { createdAt: 'desc' },
     take: 100,
     include: { assignedDoctor: { select: { email: true } } },
-  });
+  }); });
 
   return (
     <>
@@ -44,14 +47,7 @@ export default async function AdminPatientsPage() {
                     <td className="text-xs">{p.assignedDoctor?.email ?? <span className="text-muted">Unassigned</span>}</td>
                     <td className="text-xs text-muted">{formatDate(p.createdAt)}</td>
                     <td>
-                      <a
-                        href={`/api/patient-card/${p.id}`}
-                        target="_blank"
-                        className="px-3 py-1.5 text-accent bg-surface-hover rounded-md text-xs font-bold hover:bg-border transition-colors"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        Print ID Card
-                      </a>
+                      <PrintCardLink patientId={p.id} />
                     </td>
                   </tr>
                 ))}
