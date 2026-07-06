@@ -1,1 +1,2 @@
-ALTER TABLE "patients" ADD COLUMN "chronicConditions" TEXT[];
+-- Already created in 0_init baseline
+-- ALTER TABLE "patients" ADD COLUMN "chronicConditions" TEXT[];

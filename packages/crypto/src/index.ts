@@ -2,7 +2,11 @@ import crypto from 'crypto';
 
 // The key is loaded once at module init and cached.
 const encryptionKey: Buffer = (() => {
-  const keyStr = process.env.RECORD_ENCRYPTION_KEY;
+  let keyStr = process.env.RECORD_ENCRYPTION_KEY;
+  if (!keyStr && process.env.SKIP_ENV_VALIDATION === 'true') {
+    // Use a placeholder 32-byte base64-encoded key during static build/CI compilation
+    keyStr = 's2MfN4r4KnQVkNOQXKQ0PneYBixSqprhYrQaiiQMt9g=';
+  }
   if (!keyStr) throw new Error('[crypto] RECORD_ENCRYPTION_KEY is missing');
   const key = Buffer.from(keyStr, 'base64');
   if (key.length !== 32) {
