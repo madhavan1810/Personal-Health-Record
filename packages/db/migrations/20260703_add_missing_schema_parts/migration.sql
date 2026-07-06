@@ -1,12 +1,4 @@
-﻿-- Redundant migration: All enums, tables, and columns here (MessageDirection,
+-- Redundant migration: All enums, tables, and columns here (MessageDirection,
 -- BaselineRisk, patients.baselineRisk, patients.familyHistory, messages,
 -- and staff_assignments) are already created in the 0_init baseline migration.
--- The password_reset_tokens table is no longer in schema.prisma.
 -- Commented out to prevent database migration deployment collisions in CI.
-
--- CREATE TYPE "MessageDirection" AS ENUM ('PATIENT_TO_DOCTOR', 'DOCTOR_TO_PATIENT');
--- CREATE TYPE "BaselineRisk" AS ENUM ('LOW', 'MODERATE', 'HIGH', 'SEVERE');
--- ALTER TABLE "patients" ADD COLUMN "baselineRisk" "BaselineRisk", ADD COLUMN "familyHistory" TEXT;
--- CREATE TABLE "messages" ( ... );
--- CREATE TABLE "staff_assignments" ( ... );
--- CREATE TABLE "password_reset_tokens" ( ... );
