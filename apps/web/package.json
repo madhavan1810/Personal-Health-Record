@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@chr/crypto": "*",
@@ -54,14 +55,19 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@types/bcryptjs": "^2.4.0",
+    "@types/express": "^4.17.25",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/supertest": "^7.2.0",
     "@vitejs/plugin-react": "^4.0.0",
     "@vitest/coverage-v8": "^3.0.0",
     "autoprefixer": "^10.0.0",
+    "express": "^4.22.2",
     "postcss": "^8.0.0",
+    "supertest": "^7.2.2",
     "tailwindcss": "^3.4.0",
     "tailwindcss-animate": "^1.0.0",
     "typescript": "^5.0.0",

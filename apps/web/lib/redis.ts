@@ -18,8 +18,8 @@ function createRedisClient(): Redis {
 }
 
 export const redis: Redis =
-  global.__redis ?? createRedisClient();
+  globalThis.__redis ?? createRedisClient();
 
 if (env.NODE_ENV !== 'production') {
-  global.__redis = redis;
+  globalThis.__redis = redis;
 }

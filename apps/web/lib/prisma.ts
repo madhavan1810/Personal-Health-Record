@@ -8,10 +8,16 @@ const log = getLogger('prisma');
 declare global {
   // eslint-disable-next-line no-var
   var __prisma: ReturnType<typeof buildPrismaClient> | undefined;
+  // eslint-disable-next-line no-var
+  var __tenantStorage: AsyncLocalStorage<string> | undefined;
 }
 
 /** Carries the current clinic_id for automatic multi-tenant row scoping. */
-export const tenantStorage = new AsyncLocalStorage<string>();
+export const tenantStorage = globalThis.__tenantStorage ?? new AsyncLocalStorage<string>();
+
+if (env.NODE_ENV !== 'production') {
+  globalThis.__tenantStorage = tenantStorage;
+}
 
 export const withTenantBypass = async <T>(fn: () => Promise<T>) => {
   return tenantStorage.run('BYPASS_TENANT_ISOLATION', async () => {
@@ -125,8 +131,8 @@ function buildPrismaClient() {
 export type ExtendedPrismaClient = ReturnType<typeof buildPrismaClient>;
 
 export const prisma: ExtendedPrismaClient =
-  global.__prisma ?? buildPrismaClient();
+  globalThis.__prisma ?? buildPrismaClient();
 
 if (env.NODE_ENV !== 'production') {
-  global.__prisma = prisma;
+  globalThis.__prisma = prisma;
 }

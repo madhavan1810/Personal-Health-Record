@@ -6,11 +6,20 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
+    include: ['**/*.test.ts', '../../packages/**/*.test.ts', '../../apps/worker/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['lib/**', 'server/**'],
+      include: ['lib/**', 'server/**', '../../packages/crypto/src/**', '../../packages/pdf/src/**', '../../apps/worker/src/**'],
       exclude: ['**/*.d.ts', '**/__tests__/**'],
+      thresholds: {
+        '../../packages/crypto/src/**': {
+          statements: 80,
+          branches: 80,
+          functions: 80,
+          lines: 80,
+        },
+      }
     },
   },
   resolve: {

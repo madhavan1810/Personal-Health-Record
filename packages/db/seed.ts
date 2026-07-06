@@ -1,4 +1,4 @@
-import { PrismaClient, Role, Gender } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -89,7 +89,7 @@ async function main() {
       firstName: faker.person.firstName(),
       lastName: faker.person.lastName(),
       dob: faker.date.birthdate({ min: 18, max: 90, mode: 'age' }),
-      gender: faker.helpers.arrayElement([Gender.MALE, Gender.FEMALE, Gender.OTHER]),
+      gender: faker.helpers.arrayElement(['MALE', 'FEMALE', 'OTHER']),
       bloodType: faker.helpers.arrayElement(['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']),
       allergies: faker.helpers.arrayElements(['Peanuts', 'Penicillin', 'Dust', 'Latex', 'Pollen'], { min: 0, max: 2 }),
       phone: faker.phone.number(),
@@ -119,9 +119,9 @@ async function main() {
           doctorId: patient.assignedDoctorId!,
           clinicId: patient.clinicId,
           recordType: 'CLINICAL_NOTE',
-          encryptedContent: new Uint8Array(ciphertext),
-          iv: new Uint8Array(iv),
-          authTag: new Uint8Array(authTag),
+          encryptedContent: ciphertext,
+          iv: iv,
+          authTag: authTag,
           diagnosisCodes: [faker.helpers.arrayElement(['J01.90', 'E11.9', 'I10', 'M54.5'])],
         }
       });

@@ -139,7 +139,11 @@ app.post('/api/qstash/webhook', express.raw({ type: 'application/json' }), async
   }
 });
 
-const PORT = process.env.WORKER_PORT || 3002;
-app.listen(PORT, () => {
-  console.log(`[Worker] Background worker listening on port ${PORT}`);
-});
+export default app;
+
+if (process.env.NODE_ENV !== 'test') {
+  const PORT = process.env.WORKER_PORT || 3002;
+  app.listen(PORT, () => {
+    console.log(`[Worker] Background worker listening on port ${PORT}`);
+  });
+}

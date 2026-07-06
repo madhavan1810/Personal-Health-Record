@@ -1,9 +1,76 @@
 import type { NextConfig } from 'next';
 import path from 'path';
+import fs from 'fs';
+
+// ── Monkeypatch fs to dynamically convert EPERM/EACCES to ENOENT ───
+const convertError = (err: any, p: string) => {
+  if (err && (err.code === 'EPERM' || err.code === 'EACCES')) {
+    const enoent = new Error(`ENOENT: no such file or directory, stat '${p}'`);
+    (enoent as any).code = 'ENOENT';
+    (enoent as any).errno = -4058;
+    (enoent as any).syscall = err.syscall || 'stat';
+    (enoent as any).path = p;
+    return enoent;
+  }
+  return err;
+};
+
+const patchMethod = (obj: any, name: string) => {
+  const orig = obj[name];
+  if (!orig) return;
+  obj[name] = function (...args: any[]) {
+    const pathArg = typeof args[0] === 'string' ? args[0] : String(args[0]);
+    if (name.endsWith('Sync')) {
+      try {
+        return orig.apply(this, args);
+      } catch (err: any) {
+        throw convertError(err, pathArg);
+      }
+    }
+    const callback = args[args.length - 1];
+    if (typeof callback === 'function') {
+      const wrappedCallback = function (err: any, ...cbArgs: any[]) {
+        return callback(convertError(err, pathArg), ...cbArgs);
+      };
+      args[args.length - 1] = wrappedCallback;
+    }
+    return orig.apply(this, args);
+  };
+};
+
+patchMethod(fs, 'readdir');
+patchMethod(fs, 'readdirSync');
+patchMethod(fs, 'lstat');
+patchMethod(fs, 'lstatSync');
+patchMethod(fs, 'stat');
+patchMethod(fs, 'statSync');
+
+const workspaceRoot = path.join(__dirname, '../../');
+let realWorkspaceRoot = workspaceRoot;
+try {
+  realWorkspaceRoot = fs.realpathSync(workspaceRoot);
+} catch (e) {}
 
 const nextConfig: NextConfig = {
-  outputFileTracingRoot: path.join(__dirname, '../../'),
-  serverExternalPackages: ['@chr/db'],
+  // ── outputFileTracingRoot ─────────────────────────────────────────
+  // Use realpath to prevent @vercel/nft from escaping the project root.
+  // When running on a mapped drive (e.g., M:\ -> C:\Users\madha\...), 
+  // symlinks resolve to the physical C:\ path. If the tracing root isn't 
+  // also resolved, nft thinks the files are external and traverses all 
+  // the way up to the user's home directory, causing massive OOM crashes.
+  outputFileTracingRoot: realWorkspaceRoot,
+
+  webpack(config) {
+    // Use a RegExp (not a string array) so webpack schema validation passes
+    // regardless of what Next.js already placed in watchOptions.ignored.
+    // Covers: node_modules, Windows Application Data junction, any C:\Users path.
+    config.watchOptions = {
+      ...config.watchOptions,
+      ignored: /node_modules|[/\\]C:[/\\]Users[/\\]/,
+    };
+    return config;
+  },
+  serverExternalPackages: ['@chr/db', 'pino', 'pino-pretty'],
   // --- Security Headers ---
   async headers() {
     return [
