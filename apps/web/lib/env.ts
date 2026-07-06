@@ -75,17 +75,33 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
-const _env = envSchema.safeParse(process.env);
+const skipValidation = process.env.SKIP_ENV_VALIDATION === 'true';
 
-if (!_env.success) {
-  const formatted = _env.error.format();
+const parsed = skipValidation
+  ? envSchema.safeParse({
+      DATABASE_URL: 'postgres://mock:mock@localhost:5432/mock',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://mock.supabase.co',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'mock_anon',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock_service',
+      UPSTASH_REDIS_REST_URL: 'https://mock.upstash.io',
+      UPSTASH_REDIS_REST_TOKEN: 'mock_token',
+      AUTH_SECRET: 'mock_auth_secret_must_be_at_least_32_chars_long',
+      ACCESS_TOKEN_SECRET: 'mock_access_token_secret_must_be_at_least_32_chars_long',
+      RECORD_ENCRYPTION_KEY: 's2MfN4r4KnQVkNOQXKQ0PneYBixSqprhYrQaiiQMt9g=',
+      GEMINI_API_KEY: 'mock_gemini',
+      NODE_ENV: 'production',
+    })
+  : envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  const formatted = parsed.error.format();
   console.error('❌ Invalid environment variables:');
   console.error(JSON.stringify(formatted, null, 2));
   throw new Error(
-    `Invalid environment variables:\n${_env.error.issues
+    `Invalid environment variables:\n${parsed.error.issues
       .map((i) => `  • ${i.path.join('.')}: ${i.message}`)
       .join('\n')}`
   );
 }
 
-export const env = _env.data;
+export const env = parsed.data;

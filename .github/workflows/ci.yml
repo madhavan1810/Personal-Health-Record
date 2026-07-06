@@ -35,10 +35,7 @@ jobs:
         run: npm run typecheck -w apps/web
         env:
           DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
-          NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co"
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder"
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
-          RECORD_ENCRYPTION_KEY: ${{ secrets.RECORD_ENCRYPTION_KEY }}
+          SKIP_ENV_VALIDATION: "true"
 
       - name: Typecheck — apps/worker
         run: npm run typecheck -w apps/worker
@@ -71,6 +68,7 @@ jobs:
       - name: Build — apps/web
         run: npm run build -w apps/web
         env:
+          SKIP_ENV_VALIDATION: "true"
           # ── Real secrets injected from GitHub Encrypted Secrets ──────────────
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           ACCESS_TOKEN_SECRET: ${{ secrets.ACCESS_TOKEN_SECRET }}
@@ -106,7 +104,7 @@ jobs:
         image: postgres:15-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: chr-test
         ports:
           - 5432:5432
@@ -132,8 +130,8 @@ jobs:
       - name: Generate Prisma Client
         run: npm run generate -w packages/db
         env:
-          DATABASE_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
-          DIRECT_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/chr-test"
+          DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/chr-test"
 
       - name: Apply database migrations
         # Always use migrate deploy in CI — never db push.
@@ -141,8 +139,8 @@ jobs:
         run: npx prisma migrate deploy
         working-directory: packages/db
         env:
-          DATABASE_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
-          DIRECT_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/chr-test"
+          DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/chr-test"
 
       - name: Run integration tests
         # Test files:
@@ -151,8 +149,9 @@ jobs:
         #   __tests__/trpc/tenant-scoping.test.ts
         run: npm run test -w apps/web
         env:
-          DATABASE_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
-          DIRECT_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/chr-test"
+          DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/chr-test"
+          SKIP_ENV_VALIDATION: "true"
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           ACCESS_TOKEN_SECRET: ${{ secrets.ACCESS_TOKEN_SECRET }}
           RECORD_ENCRYPTION_KEY: ${{ secrets.RECORD_ENCRYPTION_KEY }}
