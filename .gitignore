@@ -52,3 +52,7 @@ SYNC_AUDIT.md
 fix.js
 fix_*.js
 fix_*.py
+
+# Documentation binaries — kept locally but excluded from git history
+Rebuild/*.pdf
+Rebuild/*.docx
