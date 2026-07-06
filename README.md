@@ -447,7 +447,7 @@ flowchart LR
     C --> D[Typecheck web]
     D --> E[Typecheck worker]
     E --> F[Build Next.js]
-    F --> G["prisma db push<br/>(against a real Postgres service container)"]
+    F --> G["prisma migrate deploy<br/>(against a real Postgres service container)"]
     G --> H["Run full test suite<br/>(unit + integration)"]
 ```
 

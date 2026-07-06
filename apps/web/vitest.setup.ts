@@ -24,3 +24,20 @@ vi.mock('@upstash/ratelimit', () => {
     }
   };
 });
+
+// Mock @/lib/redis globally so the blacklist check in authMiddleware
+// does not make real network calls in unit tests.
+// Default: get() returns null (user is not blacklisted).
+// Override per-test: vi.mocked(redis.get).mockResolvedValueOnce('true')
+vi.mock('@/lib/redis', () => ({
+  redis: {
+    get: vi.fn().mockResolvedValue(null),
+    set: vi.fn().mockResolvedValue('OK'),
+    del: vi.fn().mockResolvedValue(1),
+    expire: vi.fn().mockResolvedValue(1),
+    incr: vi.fn().mockResolvedValue(1),
+    lpush: vi.fn().mockResolvedValue(1),
+    lrange: vi.fn().mockResolvedValue([]),
+    llen: vi.fn().mockResolvedValue(0),
+  },
+}));

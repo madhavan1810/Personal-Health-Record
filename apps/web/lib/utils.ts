@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
+import { randomBytes } from 'crypto';
 
 /** Merges Tailwind class names safely, resolving conflicts. */
 export function cn(...inputs: ClassValue[]): string {
@@ -38,13 +39,14 @@ export function titleCase(str: string): string {
   return str.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
 }
 
-/** Generate a short MRN: MRN-YYYYMM-XXXX */
+/** Generate a cryptographically random MRN: MRN-YYYYMM-XXXXXX
+ *
+ * Uses crypto.randomBytes (CSPRNG) — NOT Math.random() — because MRNs are
+ * permanent clinical identifiers. 6 hex chars = 16.7M combinations (2^24).
+ */
 export function generateMRN(): string {
   const dateStr = new Date().toISOString().slice(0, 7).replace('-', '');
-  const randomHex = Math.floor(Math.random() * 65536)
-    .toString(16)
-    .padStart(4, '0')
-    .toUpperCase();
+  const randomHex = randomBytes(3).toString('hex').toUpperCase();
   return `MRN-${dateStr}-${randomHex}`;
 }
 

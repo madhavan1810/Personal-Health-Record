@@ -2,20 +2,111 @@ name: CHR-System CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
-  build-and-test:
+  lint-and-typecheck:
+    name: Lint & Typecheck
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run generate -w packages/db
+        env:
+          # Only needed so the Prisma client generator can resolve the schema.
+          # No real database is contacted during client generation.
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+
+      - name: Typecheck — apps/web
+        run: npm run typecheck -w apps/web
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+          NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder"
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          RECORD_ENCRYPTION_KEY: ${{ secrets.RECORD_ENCRYPTION_KEY }}
+
+      - name: Typecheck — apps/worker
+        run: npm run typecheck -w apps/worker
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run generate -w packages/db
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+
+      - name: Build — apps/web
+        run: npm run build -w apps/web
+        env:
+          # ── Real secrets injected from GitHub Encrypted Secrets ──────────────
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          ACCESS_TOKEN_SECRET: ${{ secrets.ACCESS_TOKEN_SECRET }}
+          RECORD_ENCRYPTION_KEY: ${{ secrets.RECORD_ENCRYPTION_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          # ── Build-time non-secret configuration ──────────────────────────────
+          # DATABASE_URL: a valid connection string is required for Next.js to
+          # compile the Prisma client, but no real DB is contacted at build time.
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+          DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+          # NEXT_PUBLIC_* values are embedded into the client bundle at build time.
+          # These must be real-looking URLs for the build to succeed; they are
+          # NOT secret (they will be visible in the deployed JS bundle).
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # Remaining runtime vars — not needed at build time but silences
+          # "missing env" warnings from lib initialisation code.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          GEMINI_MODEL: "gemini-1.5-flash"
+          AUTH_TRUST_HOST: "true"
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
 
     services:
       postgres:
         image: postgres:15-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
           POSTGRES_DB: chr-test
         ports:
           - 5432:5432
@@ -26,54 +117,50 @@ jobs:
           --health-retries 5
 
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 22
-        cache: 'npm'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
 
-    - name: Install Dependencies
-      run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-    - name: Generate Prisma Client
-      run: npm run generate -w packages/db
+      - name: Generate Prisma Client
+        run: npm run generate -w packages/db
+        env:
+          DATABASE_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          DIRECT_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
 
-    - name: Typecheck Next.js
-      run: npm run typecheck -w apps/web
+      - name: Apply database migrations
+        # Always use migrate deploy in CI — never db push.
+        # db push bypasses migration history and can cause schema drift.
+        run: npx prisma migrate deploy
+        working-directory: packages/db
+        env:
+          DATABASE_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          DIRECT_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
 
-    - name: Typecheck Worker
-      run: npm run typecheck -w apps/worker
-
-    - name: Build Next.js
-      # We skip the lint step here because next build runs linting automatically
-      run: npm run build -w apps/web
-      env:
-        # Dummy build-time variables needed for Next.js to compile correctly
-        DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
-        NEXT_PUBLIC_SUPABASE_URL: "https://dummy.supabase.co"
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "dummy"
-        SUPABASE_SERVICE_ROLE_KEY: "dummy"
-        UPSTASH_REDIS_REST_URL: "https://dummy.upstash.io"
-        UPSTASH_REDIS_REST_TOKEN: "dummy"
-        AUTH_SECRET: "dummy_secret_for_build_32_characters_long"
-        RECORD_ENCRYPTION_KEY: "OEZhTEJrdVlBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
-        GEMINI_API_KEY: "dummy"
-        ACCESS_TOKEN_SECRET: "dummy_access_token_secret_32_chars"
-
-    - name: Push DB Schema
-      run: npx prisma db push
-      working-directory: packages/db
-      env:
-        DATABASE_URL: "postgresql://postgres:password@localhost:5432/chr-test"
-        DIRECT_URL: "postgresql://postgres:password@localhost:5432/chr-test"
-
-    - name: Run Integration Tests
-      run: npm run test -w apps/web
-      env:
-        DATABASE_URL: "postgresql://postgres:password@localhost:5432/chr-test"
-        DIRECT_URL: "postgresql://postgres:password@localhost:5432/chr-test"
-        AUTH_SECRET: "dummy_secret_for_test_32_characters_long"
-        RECORD_ENCRYPTION_KEY: "OEZhTEJrdVlBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
+      - name: Run integration tests
+        # Test files:
+        #   __tests__/trpc/isolation.test.ts
+        #   __tests__/trpc/rbac.test.ts
+        #   __tests__/trpc/tenant-scoping.test.ts
+        run: npm run test -w apps/web
+        env:
+          DATABASE_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          DIRECT_URL: "postgresql://postgres:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/chr-test"
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          ACCESS_TOKEN_SECRET: ${{ secrets.ACCESS_TOKEN_SECRET }}
+          RECORD_ENCRYPTION_KEY: ${{ secrets.RECORD_ENCRYPTION_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_MODEL: "gemini-1.5-flash"
+          AUTH_TRUST_HOST: "true"

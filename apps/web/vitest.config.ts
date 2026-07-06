@@ -16,6 +16,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
+      // Resolve monorepo workspace packages directly to their source
+      // so Vitest doesn't require a full npm build of each package.
+      '@chr/crypto': path.resolve(__dirname, '../../packages/crypto/src/index.ts'),
+      '@chr/db': path.resolve(__dirname, '../../packages/db/index.ts'),
     },
   },
 });

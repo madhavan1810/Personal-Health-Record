@@ -45,6 +45,29 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().email().optional(),
 
+  // ── Background Jobs (QStash + Worker) ─────────────────────────
+  /**
+   * Upstash QStash token for publishing background jobs (PDF export).
+   * Optional — if absent, enqueuePdfExport falls back to a direct local call.
+   */
+  UPSTASH_QSTASH_TOKEN: z.string().optional(),
+  /**
+   * Upstash QStash base publish URL.
+   * Default: the standard QStash v2 endpoint.
+   */
+  UPSTASH_QSTASH_URL: z
+    .string()
+    .url()
+    .default('https://qstash.upstash.io/v2/publish/'),
+  /**
+   * Full webhook URL of the background worker service.
+   * Must be publicly reachable in production (not localhost).
+   */
+  WORKER_WEBHOOK_URL: z
+    .string()
+    .url()
+    .default('http://localhost:3002/api/qstash/webhook'),
+
   // ── Observability ─────────────────────────────────────────────
   SENTRY_DSN: z.string().url().optional(),
 

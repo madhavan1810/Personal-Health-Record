@@ -44,7 +44,6 @@ Thumbs.db
 # Temp Sandbox Build Directory
 .tmp/
 
-cat >> .gitignore << 'EOF'
 
 # Agent scratch artifacts - never commit
 council-report-*.html
@@ -53,4 +52,3 @@ SYNC_AUDIT.md
 fix.js
 fix_*.js
 fix_*.py
-EOF

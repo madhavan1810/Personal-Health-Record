@@ -3,6 +3,10 @@ import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 import { encryptRecord, decryptRecord } from '@chr/crypto';
+import { env } from '@/lib/env';
+import { getLogger } from '@/lib/logger';
+
+const log = getLogger('records');
 
 const CreateRecordSchema = z.object({
   patientId: z.string().uuid(),
@@ -152,32 +156,29 @@ export const recordsRouter = createTRPCRouter({
         requestId: ctx.requestId,
       });
 
-      const qstashUrl = process.env.UPSTASH_QSTASH_URL || 'https://qstash.upstash.io/v2/publish/';
-      const workerUrl = process.env.WORKER_WEBHOOK_URL || 'http://localhost:3002/api/qstash/webhook';
-      
+      const qstashUrl = env.UPSTASH_QSTASH_URL;
+      const workerUrl = env.WORKER_WEBHOOK_URL;
+
       try {
-        if (process.env.UPSTASH_QSTASH_TOKEN) {
+        if (env.UPSTASH_QSTASH_TOKEN) {
           await fetch(`${qstashUrl}${workerUrl}`, {
             method: 'POST',
             headers: {
-              'Authorization': `Bearer ${process.env.UPSTASH_QSTASH_TOKEN}`,
-              'Content-Type': 'application/json'
+              'Authorization': `Bearer ${env.UPSTASH_QSTASH_TOKEN}`,
+              'Content-Type': 'application/json',
             },
-            body: JSON.stringify({
-              recordId: record.id,
-              userId,
-              clinicId
-            })
+            body: JSON.stringify({ recordId: record.id, userId, clinicId }),
           });
         } else {
+          // Development: fire-and-forget to local worker
           fetch(workerUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ recordId: record.id, userId, clinicId })
-          }).catch(err => console.error('Local worker failed:', err));
+            body: JSON.stringify({ recordId: record.id, userId, clinicId }),
+          }).catch((err) => log.error({ err }, 'Local worker fire-and-forget failed'));
         }
       } catch (e) {
-        console.error('Failed to dispatch QStash job', e);
+        log.error({ err: e, recordId: record.id }, 'Failed to dispatch QStash job');
         throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Failed to enqueue export job' });
       }
 

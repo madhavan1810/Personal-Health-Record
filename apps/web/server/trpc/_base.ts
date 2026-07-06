@@ -5,7 +5,10 @@ import { Ratelimit } from '@upstash/ratelimit';
 import { redis } from '@/lib/redis';
 import { auditLog } from '@/lib/audit';
 import { tenantStorage } from '@/lib/prisma';
+import { getLogger } from '@/lib/logger';
 import type { TRPCContext } from './context';
+
+const log = getLogger('trpc');
 
 // ── Rate limiters ────────────────────────────────────────────────
 
@@ -33,7 +36,7 @@ const t = initTRPC.context<TRPCContext>().create({
     // In production, scrub INTERNAL_SERVER_ERROR details from the client.
     // Sentry would capture the original error on the server side.
     if (error.code === 'INTERNAL_SERVER_ERROR') {
-      console.error('[tRPC] Unhandled server error:', error.cause ?? error);
+      log.error({ err: error.cause ?? error, path: shape.data?.path }, '[tRPC] Unhandled server error');
       return {
         ...shape,
         message: 'An internal server error occurred.',
@@ -64,11 +67,27 @@ const rateLimitMiddleware = (isStrict = false) =>
     return next();
   });
 
-/** Require a valid session. */
-const authMiddleware = t.middleware(({ ctx, next }) => {
+/** Require a valid session. Also enforces the Redis blacklist for deactivated accounts. */
+const authMiddleware = t.middleware(async ({ ctx, next }) => {
   if (!ctx.session?.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED', message: 'You must be logged in.' });
   }
+
+  // Fail-open blacklist check: if Redis is unavailable we log and proceed rather
+  // than blocking all authenticated traffic. Clinical availability is priority.
+  try {
+    const blacklisted = await redis.get(`blacklist:${ctx.session.user.id}`);
+    if (blacklisted) {
+      throw new TRPCError({
+        code: 'UNAUTHORIZED',
+        message: 'This account has been deactivated. Contact your administrator.',
+      });
+    }
+  } catch (err) {
+    if (err instanceof TRPCError) throw err;
+    log.error({ err, userId: ctx.session.user.id }, 'Blacklist check failed — proceeding without enforcement');
+  }
+
   return next({
     ctx: {
       ...ctx,
@@ -194,4 +213,20 @@ export const receptionistProcedure = clinicScopedProcedure.use(requireRoles([Rol
 export const labTechProcedure = clinicScopedProcedure.use(requireRoles([Role.LAB_TECH]));
 export const doctorOrNurseProcedure = clinicScopedProcedure.use(
   requireRoles([Role.DOCTOR, Role.NURSE])
+);
+
+/**
+ * Admins and Receptionists: the two roles permitted to register / update patients.
+ * Replaces the repeated inline `if (role !== 'ADMIN' && role !== 'RECEPTIONIST')` guard.
+ */
+export const adminOrReceptionistProcedure = clinicScopedProcedure.use(
+  requireRoles([Role.ADMIN, Role.RECEPTIONIST])
+);
+
+/**
+ * Clinical staff: Admins, Doctors, and Nurses.
+ * Used for procedures that read or modify clinical health information.
+ */
+export const clinicianProcedure = clinicScopedProcedure.use(
+  requireRoles([Role.ADMIN, Role.DOCTOR, Role.NURSE])
 );

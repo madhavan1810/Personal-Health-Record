@@ -74,7 +74,10 @@ export const adminRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { id: actorId, clinicId } = ctx.session!.user;
       if (input.userId === actorId) {
-        throw new Error('Cannot deactivate your own account.');
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Cannot deactivate your own account.',
+        });
       }
       const user = await ctx.db.user.update({
         where: { id: input.userId, clinicId },
@@ -118,7 +121,10 @@ export const adminRouter = createTRPCRouter({
       
       // Security Check: Prevent privilege escalation / self-downgrade by modifying own role
       if (input.userId === actorId) {
-        throw new Error('Cannot modify your own role.');
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Cannot modify your own role.',
+        });
       }
 
       const user = await ctx.db.user.update({

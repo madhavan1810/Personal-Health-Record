@@ -50,6 +50,23 @@ export default auth(async (req) => {
   const pathname = nextUrl.pathname;
   const isLoggedIn = !!req.auth?.user;
   const role = req.auth?.user?.role;
+  const userId = req.auth?.user?.id;
+
+  // ── 0. Blacklist check — deactivated account enforcement ──────
+  // Fail-open: if Redis is unavailable, we allow the request through
+  // rather than blocking all authenticated traffic.
+  if (isLoggedIn && userId && redis) {
+    try {
+      const blacklisted = await redis.get(`blacklist:${userId}`);
+      if (blacklisted) {
+        const loginUrl = new URL('/login', nextUrl);
+        loginUrl.searchParams.set('error', 'account_deactivated');
+        return Response.redirect(loginUrl);
+      }
+    } catch {
+      // Redis unavailable — proceed without enforcement (fail-open)
+    }
+  }
 
   // ── 1. Global API rate limiting ────────────────────────────────
   if (pathname.startsWith('/api/') && apiRateLimit) {

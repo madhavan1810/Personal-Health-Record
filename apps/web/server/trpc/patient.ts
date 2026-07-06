@@ -1,9 +1,18 @@
 import { z } from 'zod';
-import { createTRPCRouter, clinicScopedProcedure, assertPatientAccess } from './_base';
+import {
+  createTRPCRouter,
+  clinicScopedProcedure,
+  adminProcedure,
+  adminOrReceptionistProcedure,
+  patientProcedure,
+  clinicianProcedure,
+  assertPatientAccess,
+} from './_base';
 import { TRPCError } from '@trpc/server';
 import { auditLog } from '@/lib/audit';
 import { generateMRN } from '@/lib/utils';
 import { sendEmail } from '@/lib/email';
+import { env } from '@/lib/env';
 import type { Prisma } from '@chr/db';
 
 const CreatePatientSchema = z.object({
@@ -36,16 +45,10 @@ const UpdatePatientSchema = CreatePatientSchema.partial().extend({
 
 export const patientRouter = createTRPCRouter({
   /** Register a new patient (Admin or Receptionist) */
-  create: clinicScopedProcedure
+  create: adminOrReceptionistProcedure
     .input(CreatePatientSchema)
     .mutation(async ({ ctx, input }) => {
-      const { role, clinicId, id: userId } = ctx.session!.user;
-      if (role !== 'ADMIN' && role !== 'RECEPTIONIST') {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only Admins and Receptionists can register patients.',
-        });
-      }
+      const { clinicId, id: userId } = ctx.session!.user;
 
       const mrn = generateMRN();
 
@@ -72,9 +75,10 @@ export const patientRouter = createTRPCRouter({
       });
 
       if (patient.email) {
+        const appName = (env as any).APP_NAME ?? 'CHR System';
         await sendEmail({
           to: patient.email,
-          subject: 'Welcome to MediSafe CHR',
+          subject: `Welcome to ${appName}`,
           html: `<p>Dear ${patient.firstName},</p>
           <p>You have been successfully registered at our clinic.</p>
           <p>Your Medical Record Number (MRN) is: <strong>${patient.mrn}</strong>.</p>
@@ -86,16 +90,10 @@ export const patientRouter = createTRPCRouter({
     }),
 
   /** Update a patient (Admin or Receptionist) */
-  update: clinicScopedProcedure
+  update: adminOrReceptionistProcedure
     .input(UpdatePatientSchema)
     .mutation(async ({ ctx, input }) => {
-      const { role, clinicId, id: userId } = ctx.session!.user;
-      if (role !== 'ADMIN' && role !== 'RECEPTIONIST') {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only Admins and Receptionists can update patients.',
-        });
-      }
+      const { clinicId, id: userId } = ctx.session!.user;
 
       const { id, dob, ...data } = input;
       
@@ -234,9 +232,8 @@ export const patientRouter = createTRPCRouter({
     }),
 
   /** Patient portal: get own profile */
-  getMyProfile: clinicScopedProcedure.query(async ({ ctx }) => {
-    const { role, id: userId, clinicId } = ctx.session!.user;
-    if (role !== 'PATIENT') throw new TRPCError({ code: 'FORBIDDEN' });
+  getMyProfile: patientProcedure.query(async ({ ctx }) => {
+    const { id: userId, clinicId } = ctx.session!.user;
 
     const patient = await ctx.db.patient.findUnique({ where: { userId } });
     if (!patient || patient.clinicId !== clinicId || patient.deletedAt) {
@@ -246,13 +243,9 @@ export const patientRouter = createTRPCRouter({
   }),
 
   /** Soft-delete a patient (Admin only) */
-  softDelete: clinicScopedProcedure
+  softDelete: adminProcedure
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      if (ctx.session!.user.role !== 'ADMIN') {
-        throw new TRPCError({ code: 'FORBIDDEN' });
-      }
-
       const patient = await ctx.db.patient.update({
         where: { id: input.id, clinicId: ctx.session!.user.clinicId },
         data: { deletedAt: new Date() },
@@ -278,15 +271,7 @@ export const patientRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const { role, id: userId, clinicId } = ctx.session!.user;
 
-      interface ExtendedDb {
-        patient: {
-          findUnique: (args: any) => Promise<any>;
-          update: (args: any) => Promise<any>;
-        };
-      }
-      const db = ctx.db as unknown as ExtendedDb;
-
-      const patient = await db.patient.findUnique({
+      const patient = await ctx.db.patient.findUnique({
         where: { id: input.patientId, clinicId, deletedAt: null },
         select: {
           id: true,
@@ -317,8 +302,8 @@ export const patientRouter = createTRPCRouter({
       return patient;
     }),
 
-  /** Update Common Health Info (Clinicians Only) */
-  updateCommonHealthInfo: clinicScopedProcedure
+  /** Update Common Health Info (Clinicians Only: ADMIN, DOCTOR, NURSE) */
+  updateCommonHealthInfo: clinicianProcedure
     .input(z.object({
       patientId: z.string().uuid(),
       bloodType: z.string().optional().nullable(),
@@ -328,21 +313,9 @@ export const patientRouter = createTRPCRouter({
       baselineRisk: z.enum(['LOW', 'MODERATE', 'HIGH', 'SEVERE']).optional().nullable(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const { role, id: userId, clinicId } = ctx.session!.user;
+      const { id: userId, clinicId } = ctx.session!.user;
 
-      if (role !== 'ADMIN' && role !== 'DOCTOR' && role !== 'NURSE') {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only clinicians can update health info' });
-      }
-
-      interface ExtendedDb {
-        patient: {
-          findUnique: (args: any) => Promise<any>;
-          update: (args: any) => Promise<any>;
-        };
-      }
-      const db = ctx.db as unknown as ExtendedDb;
-
-      const patient = await db.patient.findUnique({
+      const patient = await ctx.db.patient.findUnique({
         where: { id: input.patientId, clinicId, deletedAt: null },
         select: { assignedDoctorId: true, assignedNurseId: true },
       });
@@ -353,7 +326,7 @@ export const patientRouter = createTRPCRouter({
 
       assertPatientAccess(ctx.session!.user, patient);
 
-      const updated = await db.patient.update({
+      const updated = await ctx.db.patient.update({
         where: { id: input.patientId },
         data: {
           ...(input.bloodType !== undefined && { bloodType: input.bloodType }),
